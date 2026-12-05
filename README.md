@@ -33,14 +33,14 @@ conversación.
 Con **uno** alcanza; con varios podés elegir en el chat con cuál arranca cada
 conversación (una conversación sigue con el CLI con el que empezó).
 
-| | Claude Code | Antigravity (`agy`) | Codex | Hermes |
-|---|---|---|---|---|
-| Comando | `claude` | `agy` | `codex` | `hermes` |
-| Sesión de la conversación | `--session-id` / `--resume` (la maneja el CLI) | el bridge recuerda qué conversación de agy es cuál (`agy-estado.json`) | el bridge recuerda qué hilo de Codex es cuál (`codex-estado.json`) y lo retoma con `codex exec resume` | el bridge recuerda qué sesión de Hermes es cuál (`hermes-estado.json`) y la retoma con `hermes chat --resume` |
-| Permisos de herramientas | Ragnar te muestra la tarjeta **Autorizar**; al aprobar, el bridge suma **esa** herramienta a los permisos de **esa conversación** (`--settings` propio, nunca tu `~/.claude/settings.json`) | agy **deniega** solo lo que pide permiso (en modo headless no puede preguntar). Ragnar te muestra la misma tarjeta; al aprobar, **esa conversación** corre con las herramientas aprobadas | En `exec` Codex **no puede preguntar**: lo que el sandbox no permite falla. Sin tarjeta **Autorizar**; el alcance lo fija `codex_sandbox` (default `read-only`: lee y conversa) | Probado en vivo corriendo una herramienta de shell en `--oneshot` sin pedir aprobación (a diferencia de agy). Sin tarjeta **Autorizar** por ahora |
-| Herramientas de tickets de Ragnar (MCP) | sí (token efímero de quien escribe) | sí, por un puente propio (`ragnar-tickets`, se registra solo) | sí, por el mismo puente, declarado en cada turno (no se escribe nada en tu `config.toml`) | todavía no (RAG-187) |
-| Cuota real de la suscripción | sí, desde 0.11.0 (endpoint de uso de Anthropic con el token del CLI) | sí, desde agy 1.1.11 (`agy -p "/usage"`) | sí (`codex app-server`, límites de 5 h y semanal) | todavía no |
-| Probado con | Claude Code 2.1.170 | agy 1.1.27, 1.2.2 y 1.2.7 | codex-cli 0.157.0 | hermes-agent 0.21.5 |
+| | Claude Code | Antigravity (`agy`) | Codex |
+|---|---|---|---|
+| Comando | `claude` | `agy` | `codex` |
+| Sesión de la conversación | `--session-id` / `--resume` (la maneja el CLI) | el bridge recuerda qué conversación de agy es cuál (`agy-estado.json`) | el bridge recuerda qué hilo de Codex es cuál (`codex-estado.json`) y lo retoma con `codex exec resume` |
+| Permisos de herramientas | Ragnar te muestra la tarjeta **Autorizar**; al aprobar, el bridge suma **esa** herramienta a los permisos de **esa conversación** (`--settings` propio, nunca tu `~/.claude/settings.json`) | agy **deniega** solo lo que pide permiso (en modo headless no puede preguntar). Ragnar te muestra la misma tarjeta; al aprobar, **esa conversación** corre con las herramientas aprobadas | En `exec` Codex **no puede preguntar**: lo que el sandbox no permite falla. Sin tarjeta **Autorizar**; el alcance lo fija `codex_sandbox` (default `read-only`: lee y conversa) |
+| Herramientas de tickets de Ragnar (MCP) | sí (token efímero de quien escribe) | sí, por un puente propio (`ragnar-tickets`, se registra solo) | sí, por el mismo puente, declarado en cada turno (no se escribe nada en tu `config.toml`) |
+| Cuota real de la suscripción | sí, desde 0.11.0 (endpoint de uso de Anthropic con el token del CLI) | sí, desde agy 1.1.11 (`agy -p "/usage"`) | sí (`codex app-server`, límites de 5 h y semanal) |
+| Probado con | Claude Code 2.1.170 | agy 1.1.27, 1.2.2 y 1.2.7 | codex-cli 0.157.0 |
 
 Si no elegís ninguno en la conversación nueva, Ragnar usa el primero que
 funcione (Claude Code si está listo; si no, Antigravity; si no, Codex).
@@ -160,8 +160,8 @@ Sin terminal interactiva, pasalo por la variable `RAGNAR_BRIDGE_TOKEN`. `--token
 ragbrg_...` sigue funcionando pero está deprecado: en los argumentos queda
 visible en `ps` y en el historial del shell.
 
-No hace falta decirle el agente: detecta `claude`, `agy`, `codex`, `hermes` y/o `agent` (Cursor). Opciones:
-`--agent claude|agy|codex|hermes|cursor` (maneja SOLO ese), `--model M` (modelo de agy o de codex con `--agent codex`),
+No hace falta decirle el agente: detecta `claude`, `agy`, `codex` y/o `agent` (Cursor). Opciones:
+`--agent claude|agy|codex|cursor` (maneja SOLO ese), `--model M` (modelo de agy o de codex con `--agent codex`),
 `--workdir DIR` (dónde arranca cada turno, por defecto tu home) y `--name N`
 (un segundo bridge distinto en el mismo servidor). El script:
 
@@ -274,7 +274,7 @@ el login del CLI en una pseudo-terminal, sin navegador en el servidor:
 Cada cambio viaja en `login_state {agent, estado, url, codigo, pide_codigo, mensaje}`
 (`iniciando`, `esperando`, `listo`, `error`, `cancelado`); al terminar se vuelven a sondear
 los agentes. Un login por CLI a la vez, con un tope de 15 minutos; `op: cancel` lo corta.
-El sondeo marca `conectable` en cada CLI que se puede conectar así (no Hermes, y no en
+El sondeo marca `conectable` en cada CLI que se puede conectar así (no en
 Windows). Como la sesión de Claude es la de claude.ai, sus conectores (Canva, Gmail...)
 funcionan en los turnos.
 
@@ -297,7 +297,7 @@ sesión) o `error` con el motivo en `mensaje`; al terminar se vuelven a sondear 
 agentes. El sondeo marca `desconectable` en cada CLI que lo admite, también en Windows.
 Antigravity no: su `/logout` solo existe dentro de la interfaz interactiva (en `-p` no se
 acepta) y no tiene un subcomando para cerrar sesión, así que se desconecta a mano en el
-servidor (`agy` → `/logout`). Hermes tampoco.
+servidor (`agy` → `/logout`).
 
 Requiere `ragnar-bridge` **0.17.0 o posterior** y el backend que acepta `op: logout`.
 
@@ -491,10 +491,10 @@ vas a ver la tarjeta **Autorizar** (paso siguiente).
 | campo | default | para qué |
 |---|---|---|
 | `url`, `token` | — | los que muestra la app |
-| `agents` | detecta los instalados | fuerza un subconjunto: `["claude"]`, `["agy"]`, `["codex"]`, `["hermes"]`, `["cursor"]` o varios |
+| `agents` | detecta los instalados | fuerza un subconjunto: `["claude"]`, `["agy"]`, `["codex"]`, `["cursor"]` o varios |
 | `agent` | — | (0.2, un solo agente) se sigue leyendo; usá `agents` |
 | `reprobar_cada` | `120` | cada cuántos segundos re-comprueba qué CLIs están instalados y con sesión |
-| `claude_cmd` / `agy_cmd` / `codex_cmd` / `hermes_cmd` / `cursor_cmd` | `["claude"]` / `["agy"]` / `["codex"]` / `["hermes"]` / `["agent"]` | comando del CLI (lista, por si es un wrapper). Cursor se llama `agent` |
+| `claude_cmd` / `agy_cmd` / `codex_cmd` / `cursor_cmd` | `["claude"]` / `["agy"]` / `["codex"]` / `["agent"]` | comando del CLI (lista, por si es un wrapper). Cursor se llama `agent` |
 | `workdir` | `~` | dónde arranca cada turno si la conversación no eligió carpeta (desde 0.15.0 la app trae un explorador: cada conversación puede trabajar en su propia carpeta) |
 | `add_dirs` | `[]` | directorios extra accesibles (`--add-dir`) |
 | `config_dir` | `~/.claude` | (claude) carpeta de config del CLI |
@@ -552,7 +552,7 @@ instalador con `--name otro` y el token del segundo.
 | La app dice *«Tu servidor no está conectado»* | el servicio está caído o no sale a internet | `systemctl --user status ragnar-bridge`; `ragnar-bridge doctor` |
 | `doctor`: *«Credencial inválida o revocada»* | token mal copiado o servidor revocado | generá otro servidor en la app y reinstalá |
 | `doctor`: *«Protocolo … no soportado»* | Ragnar es más nuevo que tu bridge | actualizá (más abajo) |
-| `doctor`: *«no encuentro `claude`/`agy`»* | el servicio no ve tu PATH | reinstalá desde una terminal donde el comando funcione, o poné la ruta absoluta en `claude_cmd`/`agy_cmd`/`codex_cmd`/`hermes_cmd` |
+| `doctor`: *«no encuentro `claude`/`agy`»* | el servicio no ve tu PATH | reinstalá desde una terminal donde el comando funcione, o poné la ruta absoluta en `claude_cmd`/`agy_cmd`/`codex_cmd`/`cursor_cmd` |
 | El servicio se apaga al cerrar SSH | falta *linger* | como root: `loginctl enable-linger <usuario>` |
 | Instalé con otro token y la app sigue *«Esperando que tu servidor se conecte»* | con el instalador de la 0.2 el servicio ya corría y no se reiniciaba: seguía con la config vieja | volvé a correr el comando de la app (la 0.3 reinicia el servicio), o `systemctl --user restart ragnar-bridge` |
 | La app no ofrece Antigravity (o Claude) | ese CLI no está instalado, o le falta la sesión | `ragnar-bridge doctor` dice cuál; se corrige logueándose y el bridge lo detecta solo |
@@ -584,7 +584,7 @@ Tu configuración (`~/.config/ragnar-bridge/config.json`, con el token del servi
 
 Si preferís, volver a correr el comando de instalación que muestra la app (Paso 4) también actualiza y reinicia.
 
-Versiones que importan: **0.3.2** manda a cada turno el token de tickets de quien escribe; **0.3.3** arregla la URL del MCP de tickets (sin ella el agente decía que no tenía las tools de tickets); **0.5.0** suma Codex CLI; **0.5.1** fija su modelo (`gpt-5.6-terra`) y razonamiento (`medium`) en cada turno; **0.6.0** informa a Ragnar la cuota de Antigravity y de Codex (la app la muestra en *Mis servidores* y en `/usage`); **0.7.0** suma Hermes Agent; **0.8.0** deja editar archivos de configuración desde la app; **0.9.0** recibe imágenes adjuntas en el chat; **0.10.0** suma el protocolo 2, la sincronización automática de agentes (`sync --once`, `publicar`) y los arreglos de la auditoría (permisos por conversación, procesos huérfanos, tope por turno). **0.11.0** informa la cuota real de Claude Code; **0.11.1** renueva su token vencido a través del CLI y respeta los 429; **0.12.0** consulta la cuota solo cuando la app la pide (`/usage`, frame `probe`): los sondeos de rutina (al conectar y cada 120 s) reportan versión y sesión y conservan la última cuota conocida. **0.12.1** sella cada cuota consultada con `quota_at` para que la app sepa cuándo llegó la nueva. **0.13.0** devuelve al chat las imágenes que genera el agente (carpeta de salidas por turno, frame `image`) y le da a Antigravity acceso a la carpeta de adjuntos. **0.14.0** deja conectar Claude Code, Codex y Antigravity desde la app (frames `login` y `login_state`). **0.14.1** espera a los conectores de claude.ai al arrancar cada turno de Claude (`claude_espera_conectores`). **0.14.2** acepta autorizar desde la app comandos con ruta absoluta, `~/` o `./` (por ejemplo el Chromium de Playwright); los intérpretes con comodín siguen rechazados. **0.16.0** suma Cursor CLI (`agent`). **0.17.0** deja desconectar Claude Code, Codex y Cursor desde la app (`login {op: logout}`, campo `desconectable` del sondeo).
+Versiones que importan: **0.3.2** manda a cada turno el token de tickets de quien escribe; **0.3.3** arregla la URL del MCP de tickets (sin ella el agente decía que no tenía las tools de tickets); **0.5.0** suma Codex CLI; **0.5.1** fija su modelo (`gpt-5.6-terra`) y razonamiento (`medium`) en cada turno; **0.6.0** informa a Ragnar la cuota de Antigravity y de Codex (la app la muestra en *Mis servidores* y en `/usage`); **0.7.0** suma Hermes Agent; **0.8.0** deja editar archivos de configuración desde la app; **0.9.0** recibe imágenes adjuntas en el chat; **0.10.0** suma el protocolo 2, la sincronización automática de agentes (`sync --once`, `publicar`) y los arreglos de la auditoría (permisos por conversación, procesos huérfanos, tope por turno). **0.11.0** informa la cuota real de Claude Code; **0.11.1** renueva su token vencido a través del CLI y respeta los 429; **0.12.0** consulta la cuota solo cuando la app la pide (`/usage`, frame `probe`): los sondeos de rutina (al conectar y cada 120 s) reportan versión y sesión y conservan la última cuota conocida. **0.12.1** sella cada cuota consultada con `quota_at` para que la app sepa cuándo llegó la nueva. **0.13.0** devuelve al chat las imágenes que genera el agente (carpeta de salidas por turno, frame `image`) y le da a Antigravity acceso a la carpeta de adjuntos. **0.14.0** deja conectar Claude Code, Codex y Antigravity desde la app (frames `login` y `login_state`). **0.14.1** espera a los conectores de claude.ai al arrancar cada turno de Claude (`claude_espera_conectores`). **0.14.2** acepta autorizar desde la app comandos con ruta absoluta, `~/` o `./` (por ejemplo el Chromium de Playwright); los intérpretes con comodín siguen rechazados. **0.16.0** suma Cursor CLI (`agent`). **0.17.0** deja desconectar Claude Code, Codex y Cursor desde la app (`login {op: logout}`, campo `desconectable` del sondeo). **0.18.0** quita Hermes Agent: una config vieja que lo nombre en `agents` o `agent` arranca igual con los demás CLIs, y `hermes_cmd` se ignora.
 
 ## Desinstalar
 
@@ -630,10 +630,9 @@ pytest
 ```
 
 Las pruebas usan un Ragnar de mentira (`tests/helpers.py`) y dobles del CLI
-(`tests/fake_claude.py`, `tests/fake_agy.py`, `tests/fake_codex.py`, `tests/fake_hermes.py`);
+(`tests/fake_claude.py`, `tests/fake_agy.py`, `tests/fake_codex.py`, `tests/fake_cursor.py`);
 el de agy emite los eventos reales capturados de agy 1.1.27, el de Codex el JSONL de
-`codex exec --json` (codex-cli 0.157.0), y el de Hermes el JSONL real de
-`hermes chat --format stream-json` (hermes-agent 0.21.5).
+`codex exec --json` (codex-cli 0.157.0).
 
 El protocolo está documentado en `services/bridge_hub.py` de `ragnar_group_back`
 (fuente de verdad); `PROTOCOLO` en `ragnar_bridge/__init__.py` tiene que
@@ -651,5 +650,3 @@ arme el comando y traduzca sus eventos al formato de Claude Code (ver
   escriben dentro de un proyecto.
 - Los conflictos de `sync` en el PC se avisan en la salida pero no se reportan a Ragnar (los del
   bridge sí quedan en la auditoría).
-- Bootstrap de agentes/skills para Hermes: sus skills son globales (`~/.hermes/skills/`) y no hay
-  una carpeta estándar por proyecto; el bridge responde que no lo soporta en vez de inventar una.
