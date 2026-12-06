@@ -8,7 +8,7 @@
 [CmdletBinding()]
 param(
     [string]$Url,
-    [ValidateSet("", "claude", "agy", "codex", "hermes")][string]$Agent = "",
+    [ValidateSet("", "claude", "agy", "codex")][string]$Agent = "",
     [string]$Workdir = $HOME,
     [string]$Model = "",
     [string]$Name = "",
@@ -52,7 +52,7 @@ if ($ReusarConfig) {
     if (-not (Test-Path $config)) { Write-Error "No existe $config; corre sin -ReusarConfig." }
 } else {
     if (-not $Url) {
-        Write-Host "Uso: install.ps1 -Url wss://.../api/v1/bridge/ws [-Agent claude|agy|codex|hermes] [-Workdir DIR] [-Model M] [-Name N]"
+        Write-Host "Uso: install.ps1 -Url wss://.../api/v1/bridge/ws [-Agent claude|agy|codex] [-Workdir DIR] [-Model M] [-Name N]"
         Write-Host "     install.ps1 -ReusarConfig    |    install.ps1 -Desinstalar"
         exit 2
     }
@@ -80,9 +80,9 @@ if ($Agent) {
     $cli = $comando.Source
     Write-Host "==> Agente: $Agent ($cli)"
 } else {
-    $detectados = @("claude", "agy", "codex", "hermes") | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue }
+    $detectados = @("claude", "agy", "codex") | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue }
     if (-not $detectados) {
-        Write-Host "No encuentro claude, agy, codex ni hermes en el PATH. Instala al menos uno y logueate corriendolo una vez:"
+        Write-Host "No encuentro claude, agy ni codex en el PATH. Instala al menos uno y logueate corriendolo una vez:"
         Write-Host "  Claude Code:  irm https://claude.ai/install.ps1 | iex"
         Write-Host "  Codex:        npm install -g @openai/codex   (y despues: codex login)"
         exit 1

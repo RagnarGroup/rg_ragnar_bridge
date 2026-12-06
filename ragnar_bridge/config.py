@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 
-AGENTES = ("claude", "agy", "codex", "hermes", "cursor")
+AGENTES = ("claude", "agy", "codex", "cursor")
+AGENTES_RETIRADOS = ("hermes",)
 AGY_PERMISOS = ("preguntar", "denegar", "auto")
 CODEX_SANDBOXES = ("read-only", "workspace-write", "danger-full-access")
 CODEX_RAZONAMIENTOS = ("low", "medium", "high", "xhigh", "max", "ultra")
@@ -34,7 +35,6 @@ class Config:
     claude_cmd: List[str] = field(default_factory=lambda: ["claude"])
     agy_cmd: List[str] = field(default_factory=lambda: ["agy"])
     codex_cmd: List[str] = field(default_factory=lambda: ["codex"])
-    hermes_cmd: List[str] = field(default_factory=lambda: ["hermes"])
     cursor_cmd: List[str] = field(default_factory=lambda: ["agent"])
     agy_model: Optional[str] = None
     agy_timeout: str = "30m"
@@ -98,9 +98,13 @@ def cargar(ruta: Optional[Path] = None) -> Config:
     for clave in ("codex_model", "codex_reasoning"):
         if campos.get(clave) is None:
             campos.pop(clave, None)
-    for clave in ("claude_cmd", "agy_cmd", "codex_cmd", "hermes_cmd", "cursor_cmd"):
+    for clave in ("claude_cmd", "agy_cmd", "codex_cmd", "cursor_cmd"):
         if isinstance(campos.get(clave), str):
             campos[clave] = [campos[clave]]
+    if isinstance(campos.get("agents"), list):
+        campos["agents"] = [a for a in campos["agents"] if a not in AGENTES_RETIRADOS]
+    if campos.get("agent") in AGENTES_RETIRADOS:
+        campos.pop("agent")
     cfg = Config(**campos)
     if not isinstance(cfg.project_paths, dict) or any(
         not isinstance(k, str)

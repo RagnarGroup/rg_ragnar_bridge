@@ -11,7 +11,7 @@ import uuid
 
 import pytest
 
-from helpers import FAKE, FAKE_HERMES, TOKEN, run
+from helpers import FAKE, TOKEN, run
 from ragnar_bridge.agents.claude import ClaudeAdaptador
 from ragnar_bridge.bridge import ejecutar
 from ragnar_bridge.config import Config, ConfigError, cargar
@@ -57,29 +57,6 @@ async def test_una_excepcion_al_preparar_manda_error_sin_el_texto(arrancar, ragn
     _, fin = await ragnar.hasta_done(tid)
     assert fin["type"] == "error" and "TypeError" in fin["message"]
     assert "ragagt_secreto" not in fin["message"]
-
-
-async def test_estado_de_hermes_corrupto_no_cuelga_el_turno(tmp_path, ragnar, monkeypatch):
-    (tmp_path / "work").mkdir()
-    monkeypatch.setenv("FAKE_HERMES_ARGV_LOG", str(tmp_path / "argvs.jsonl"))
-    tid = str(uuid.uuid4())
-    (tmp_path / "hermes-estado.json").write_text(json.dumps({"sesiones": {tid: {"hermes_session_id": 123}}}))
-    cfg = Config(
-        url=ragnar.url,
-        token=TOKEN,
-        agents=["hermes"],
-        hermes_cmd=[sys.executable, FAKE_HERMES],
-        workdir=str(tmp_path / "work"),
-    )
-    tarea = asyncio.create_task(ejecutar(cfg, tmp_path))
-    try:
-        await asyncio.wait_for(ragnar.conectado.wait(), 10)
-        await ragnar.enviar({**run(tid), "agent": "hermes"})
-        _, fin = await ragnar.hasta_done(tid)
-        assert fin["type"] == "error" and "TypeError" in fin["message"]
-    finally:
-        tarea.cancel()
-        await asyncio.gather(tarea, return_exceptions=True)
 
 
 async def test_tope_por_turno_corta_el_cli_y_avisa(arrancar, ragnar):

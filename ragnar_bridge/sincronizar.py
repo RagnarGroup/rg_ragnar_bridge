@@ -43,11 +43,6 @@ def sha256_archivo(ruta: Path) -> Optional[str]:
 
 
 def validar_cli(cli) -> Tuple[str, ...]:
-    if cli == "hermes":
-        raise ManifiestoInvalido(
-            "Hermes no tiene una carpeta estándar de agentes/skills por proyecto "
-            "(sus skills son globales, en ~/.hermes/skills/): el bootstrap no la soporta."
-        )
     if cli not in PREFIJOS_BOOTSTRAP:
         raise ManifiestoInvalido("CLI o modo de bootstrap inválido.")
     return PREFIJOS_BOOTSTRAP[cli]

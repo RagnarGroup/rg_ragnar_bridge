@@ -144,7 +144,7 @@ async def test_un_cli_sin_login_o_un_codigo_sin_login_avisan_error(tmp_path):
 
 
 def test_el_sondeo_dice_que_cli_se_conecta_desde_la_app(tmp_path):
-    cfg = Config(url="ws://x", token="t", agents=["claude", "codex", "agy", "hermes", "cursor"])
+    cfg = Config(url="ws://x", token="t", agents=["claude", "codex", "agy", "cursor"])
     from ragnar_bridge.agents import crear_adaptadores
 
     adaptadores = crear_adaptadores(cfg, tmp_path)
@@ -154,7 +154,7 @@ def test_el_sondeo_dice_que_cli_se_conecta_desde_la_app(tmp_path):
         adaptador.sesion_iniciada = lambda: False
     conectables = {a["name"]: a["conectable"] for a in sondear(adaptadores)}
     posix_ = os.name == "posix"
-    assert conectables == {"claude": posix_, "codex": posix_, "agy": posix_, "hermes": False, "cursor": posix_}
+    assert conectables == {"claude": posix_, "codex": posix_, "agy": posix_, "cursor": posix_}
 
 
 class _ConLogout(_Falso):
@@ -232,7 +232,7 @@ async def test_logout_corta_el_login_en_curso(tmp_path):
 
 
 def test_las_recetas_de_logout_de_cada_cli(tmp_path):
-    cfg = Config(url="ws://x", token="t", agents=["claude", "codex", "agy", "hermes", "cursor"])
+    cfg = Config(url="ws://x", token="t", agents=["claude", "codex", "agy", "cursor"])
     token_agy = os.path.join(os.path.expanduser(cfg.agy_dir), "antigravity-oauth-token")
     agy_logout = [sys.executable, "-c", "import pathlib, sys; pathlib.Path(sys.argv[1]).unlink(missing_ok=True)", token_agy]
     from ragnar_bridge.agents import crear_adaptadores
@@ -244,14 +244,13 @@ def test_las_recetas_de_logout_de_cada_cli(tmp_path):
         "codex": [*cfg.codex_cmd, "logout"],
         "cursor": [*cfg.cursor_cmd, "logout"],
         "agy": agy_logout if LINUX else None,
-        "hermes": None,
     }
     for adaptador in adaptadores.values():
         adaptador.encontrado = lambda: True
         adaptador.version = lambda: "1.0"
         adaptador.sesion_iniciada = lambda: True
     desconectables = {a["name"]: a["desconectable"] for a in sondear(adaptadores)}
-    assert desconectables == {"claude": True, "codex": True, "agy": LINUX, "hermes": False, "cursor": True}
+    assert desconectables == {"claude": True, "codex": True, "agy": LINUX, "cursor": True}
 
 
 @pytest.mark.skipif(not LINUX, reason="el logout de agy es solo Linux")
