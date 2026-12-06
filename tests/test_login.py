@@ -15,6 +15,8 @@ from ragnar_bridge.agents import sondear
 from ragnar_bridge.agents.base import Adaptador, Comando, RecetaLogin, patron
 from ragnar_bridge.config import Config
 
+LINUX = sys.platform.startswith("linux")
+
 FAKE = str(Path(__file__).parent / "fake_login.py")
 posix = pytest.mark.skipif(os.name != "posix", reason="pseudo-terminales: POSIX-only")
 
@@ -231,6 +233,8 @@ async def test_logout_corta_el_login_en_curso(tmp_path):
 
 def test_las_recetas_de_logout_de_cada_cli(tmp_path):
     cfg = Config(url="ws://x", token="t", agents=["claude", "codex", "agy", "hermes", "cursor"])
+    token_agy = os.path.join(os.path.expanduser(cfg.agy_dir), "antigravity-oauth-token")
+    agy_logout = [sys.executable, "-c", "import pathlib, sys; pathlib.Path(sys.argv[1]).unlink(missing_ok=True)", token_agy]
     from ragnar_bridge.agents import crear_adaptadores
 
     adaptadores = crear_adaptadores(cfg, tmp_path)
@@ -239,7 +243,7 @@ def test_las_recetas_de_logout_de_cada_cli(tmp_path):
         "claude": [*cfg.claude_cmd, "auth", "logout"],
         "codex": [*cfg.codex_cmd, "logout"],
         "cursor": [*cfg.cursor_cmd, "logout"],
-        "agy": None,
+        "agy": agy_logout if LINUX else None,
         "hermes": None,
     }
     for adaptador in adaptadores.values():
@@ -247,4 +251,32 @@ def test_las_recetas_de_logout_de_cada_cli(tmp_path):
         adaptador.version = lambda: "1.0"
         adaptador.sesion_iniciada = lambda: True
     desconectables = {a["name"]: a["desconectable"] for a in sondear(adaptadores)}
-    assert desconectables == {"claude": True, "codex": True, "agy": False, "hermes": False, "cursor": True}
+    assert desconectables == {"claude": True, "codex": True, "agy": LINUX, "hermes": False, "cursor": True}
+
+
+@pytest.mark.skipif(not LINUX, reason="el logout de agy es solo Linux")
+async def test_el_logout_de_agy_borra_su_token_y_avisa_desconectado(tmp_path):
+    from ragnar_bridge.agents.agy import AgyAdaptador
+
+    agy_dir = tmp_path / "agy"
+    agy_dir.mkdir()
+    token = agy_dir / "antigravity-oauth-token"
+    token.write_text("secreto")
+    otro = agy_dir / "settings.json"
+    otro.write_text("{}")
+    adaptador = AgyAdaptador(Config(url="ws://x", token="t", agy_dir=str(agy_dir)), tmp_path)
+    adaptador.sesion_iniciada = lambda: token.exists()
+    avisos, sondeos = [], []
+
+    async def avisar(mensaje):
+        avisos.append(mensaje)
+
+    async def al_terminar():
+        sondeos.append(True)
+
+    logins = modulo_login.Logins({"agy": adaptador}, avisar, al_terminar)
+    await logins.atender({"agent": "agy", "op": "logout"})
+
+    assert not token.exists() and otro.exists()
+    assert [a["estado"] for a in avisos] == ["desconectando", "desconectado"]
+    assert sondeos == [True]
