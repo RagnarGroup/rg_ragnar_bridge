@@ -1,5 +1,6 @@
 """Conexion WebSocket con Ragnar (auth, reconexion con backoff) y atencion de sus
-frames: run, cancel, probe, bootstrap, files y login (iniciar o cerrar sesion en un CLI).
+frames: run, cancel, probe, bootstrap, files, dirs, stats (metricas para Recursos) y login
+(iniciar o cerrar sesion en un CLI).
 
 Cada turno corre en su propio grupo de procesos para poder matarlo entero al
 cancelar, al vencer el tope de tiempo o al perder la conexion. La cuota de los
@@ -23,7 +24,7 @@ from typing import AsyncIterator, Dict, Optional, Union
 from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
-from . import PROTOCOLO, __version__
+from . import PROTOCOLO, __version__, metricas
 from .adjuntos import guardar as guardar_adjuntos
 from .salidas import preparar as preparar_salidas, recolectar as recolectar_salidas
 from .agents import crear_adaptadores, sondear
@@ -283,6 +284,10 @@ class Bridge:
             tarea = asyncio.create_task(self._carpetas(mensaje))
             self._tareas_aux.add(tarea)
             tarea.add_done_callback(self._tareas_aux.discard)
+        elif tipo == "stats":
+            tarea = asyncio.create_task(self._metricas(mensaje))
+            self._tareas_aux.add(tarea)
+            tarea.add_done_callback(self._tareas_aux.discard)
         elif tipo == "login":
             tarea = asyncio.create_task(self.logins.atender(mensaje))
             self._tareas_aux.add(tarea)
@@ -319,6 +324,17 @@ class Bridge:
             await self.enviar({"type": "dirs_result", "request_id": request_id, "result": resultado})
         except Exception:
             log.exception("No se pudo enviar el resultado del pedido de carpetas.")
+
+    async def _metricas(self, mensaje: dict) -> None:
+        request_id = str(mensaje.get("request_id") or "")
+        try:
+            resultado = await metricas.leer()
+        except Exception as error:
+            resultado = {"ok": False, "error": str(error)[:300], "code": "invalid"}
+        try:
+            await self.enviar({"type": "stats_result", "request_id": request_id, "result": resultado})
+        except Exception:
+            log.exception("No se pudo enviar el resultado del pedido de metricas.")
 
     async def _bootstrap(self, mensaje: dict) -> None:
         request_id = str(mensaje.get("request_id") or "")

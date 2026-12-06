@@ -342,6 +342,19 @@ mismo token o con otro) **reemplaza la config y reinicia el servicio**: es la
 forma de actualizarlo y de cambiar de token. El servidor viejo de la app queda
 "desconectado": revocalo desde **Mis servidores**.
 
+## Ver este servidor en Recursos
+
+Si el servidor está en un grupo, sus miembros lo ven en **Recursos** de la app
+(CPU, memoria, disco, carga y procesos), y quien lo conectó lo ve aunque no
+tenga grupo. Ragnar no entra por SSH: le pide las métricas al bridge (frame
+`stats`) y el bridge lee `/proc`, `df` y `ps` en el momento; no corre nada más
+ni guarda nada.
+
+Solo en Linux (en Windows y macOS el servidor no aparece en Recursos). Requiere
+`ragnar-bridge` **0.18.0 o posterior**: con uno anterior, Recursos pide
+actualizarlo (ver «Actualizar»). Túneles sigue siendo solo para los servidores
+que Ragnar alcanza por SSH.
+
 ## Config de agentes en tu PC: `sync` y `publicar`
 
 El catálogo de Ragnar es la única fuente de la config de los agentes. En un PC
