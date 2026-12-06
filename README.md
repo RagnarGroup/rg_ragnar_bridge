@@ -291,15 +291,15 @@ un tope de 30 segundos:
 | Claude Code | `claude auth logout` |
 | Codex | `codex logout` |
 | Cursor | `agent logout` |
+| Antigravity | borra `<agy_dir>/antigravity-oauth-token`, lo mismo que hace su `/logout` (agy no tiene subcomando para cerrar sesión; solo Linux) |
 
 Avisa `login_state` con `desconectando` y después `desconectado` (el CLI ya no tiene
 sesión) o `error` con el motivo en `mensaje`; al terminar se vuelven a sondear los
-agentes. El sondeo marca `desconectable` en cada CLI que lo admite, también en Windows.
-Antigravity no: su `/logout` solo existe dentro de la interfaz interactiva (en `-p` no se
-acepta) y no tiene un subcomando para cerrar sesión, así que se desconecta a mano en el
-servidor (`agy` → `/logout`). Hermes tampoco.
+agentes. El sondeo marca `desconectable` en cada CLI que lo admite, también en Windows
+(Antigravity solo en Linux: en Windows guarda la sesión fuera de ese archivo y en macOS no está probado). Hermes no.
 
-Requiere `ragnar-bridge` **0.17.0 o posterior** y el backend que acepta `op: logout`.
+Requiere `ragnar-bridge` **0.17.0 o posterior** y el backend que acepta `op: logout`;
+Antigravity, **0.19.0 o posterior**.
 
 ### Conectores de claude.ai (Canva, Gmail...)
 

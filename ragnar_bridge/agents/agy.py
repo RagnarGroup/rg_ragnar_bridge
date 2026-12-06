@@ -1,4 +1,4 @@
-"""Adaptador de Antigravity CLI (`agy`).
+"""Adaptador de Antigravity CLI (`agy`). Su logout borra el archivo del token, como `/logout`.
 
 * `TraductorAgy` convierte su stream-json (`init`/`step_update`/`result`) al de Claude.
 * agy asigna el id de conversacion: se guarda session_id -> conversation_id en
@@ -37,6 +37,9 @@ _INTENTOS_REGISTRO = 3
 
 _AGY_USAGE_DESDE = (1, 1, 11)
 
+TOKEN_AGY = "antigravity-oauth-token"
+_BORRAR_ARCHIVO = "import pathlib, sys; pathlib.Path(sys.argv[1]).unlink(missing_ok=True)"
+
 
 def conversacion_existe(cfg: Config, conversation_id: str) -> bool:
     ruta = Path(os.path.expanduser(cfg.agy_dir)) / "conversations" / f"{conversation_id}.db"
@@ -59,6 +62,12 @@ class AgyAdaptador(Adaptador):
             respuestas=(("Select login method", "\r"),),
             sale_solo=False,
         )
+
+    def receta_logout(self) -> Optional[Comando]:
+        if not sys.platform.startswith("linux"):
+            return None
+        ruta = Path(os.path.expanduser(self.cfg.agy_dir)) / TOKEN_AGY
+        return Comando([sys.executable, "-c", _BORRAR_ARCHIVO, str(ruta)], os.environ.copy())
 
     def sesion_iniciada(self) -> Optional[bool]:
         try:
