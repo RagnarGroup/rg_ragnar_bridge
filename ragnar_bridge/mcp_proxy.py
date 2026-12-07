@@ -1,23 +1,25 @@
-"""Puente MCP stdio -> HTTP para las tools de tickets de Ragnar en agy y Codex.
+"""Puente MCP stdio -> HTTP para las tools de tickets de Ragnar en agy, Codex y Cursor.
 
-Se registra una sola vez como servidor stdio y toma el token de cada turno del
-entorno que hereda del CLI, asi el token nunca se escribe en disco ni se mezcla
-entre personas. Solo libreria estandar. Variables:
-  RAGNAR_TICKETS_URL, RAGNAR_TICKETS_TOKEN, RAGNAR_TICKETS_AGENT (opcional).
-Sin URL o sin token arranca igual y anuncia una lista vacia: el CLI espera el
-saludo MCP y sin el se cuelga."""
+Se registra una sola vez y toma el token de cada turno del entorno
+(RAGNAR_TICKETS_URL, RAGNAR_TICKETS_TOKEN, RAGNAR_TICKETS_AGENT), asi nunca se
+escribe en disco ni se mezcla entre personas. Cursor no le pasa ese entorno: si
+falta, lo lee del ancestro que lo tenga (el `agent` del turno). Sin URL o sin
+token anuncia una lista vacia, porque el CLI espera el saludo MCP. Solo stdlib.
+"""
 
 import json
 import os
 import sys
 import urllib.error
 import urllib.request
-from typing import Iterator, List, Optional
+from pathlib import Path
+from typing import Callable, Dict, Iterator, List, Optional
 from urllib.parse import urljoin, urlsplit
 
 VERSION_PROTOCOLO = "2025-06-18"
 TIMEOUT = 120
 TOPE_RESPUESTA = 16 * 1024 * 1024
+_CLAVES_TICKETS = ("RAGNAR_TICKETS_URL", "RAGNAR_TICKETS_TOKEN", "RAGNAR_TICKETS_AGENT")
 
 
 def _error(id_, mensaje: str) -> dict:
@@ -167,7 +169,73 @@ def bucle(puente: Puente, entrada, salida) -> None:
             salida.flush()
 
 
+def parse_environ(raw: bytes) -> Dict[str, str]:
+    halladas: Dict[str, str] = {}
+    for parte in raw.split(b"\0"):
+        if b"=" not in parte:
+            continue
+        clave, valor = parte.split(b"=", 1)
+        try:
+            nombre = clave.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        if nombre in _CLAVES_TICKETS and valor:
+            halladas[nombre] = valor.decode("utf-8", "replace")
+    return halladas
+
+
+def ppid_de_status(texto: str) -> Optional[int]:
+    for linea in texto.splitlines():
+        if linea.startswith("PPid:"):
+            try:
+                return int(linea.split(":", 1)[1].strip())
+            except ValueError:
+                return None
+    return None
+
+
+def variables_de_ancestros(
+    pid: int,
+    leer_status: Callable[[int], str],
+    leer_environ: Callable[[int], bytes],
+    tope: int = 8,
+) -> Dict[str, str]:
+    vistos = set()
+    while pid > 1 and pid not in vistos and len(vistos) < tope:
+        vistos.add(pid)
+        try:
+            entorno = parse_environ(leer_environ(pid))
+        except OSError:
+            entorno = {}
+        if entorno.get("RAGNAR_TICKETS_URL") and entorno.get("RAGNAR_TICKETS_TOKEN"):
+            return {clave: entorno[clave] for clave in _CLAVES_TICKETS if entorno.get(clave)}
+        try:
+            padre = ppid_de_status(leer_status(pid))
+        except OSError:
+            break
+        if not padre:
+            break
+        pid = padre
+    return {}
+
+
+def _leer_status(pid: int) -> str:
+    return Path(f"/proc/{pid}/status").read_text(encoding="utf-8", errors="replace")
+
+
+def _leer_environ(pid: int) -> bytes:
+    return Path(f"/proc/{pid}/environ").read_bytes()
+
+
+def completar_desde_ancestros() -> None:
+    if os.environ.get("RAGNAR_TICKETS_URL") and os.environ.get("RAGNAR_TICKETS_TOKEN"):
+        return
+    for clave, valor in variables_de_ancestros(os.getppid(), _leer_status, _leer_environ).items():
+        os.environ.setdefault(clave, valor)
+
+
 def main() -> None:
+    completar_desde_ancestros()
     puente = Puente(
         os.environ.get("RAGNAR_TICKETS_URL") or None,
         os.environ.get("RAGNAR_TICKETS_TOKEN") or None,
