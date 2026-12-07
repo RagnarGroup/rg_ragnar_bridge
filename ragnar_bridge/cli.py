@@ -1,4 +1,4 @@
-"""Linea de comandos `ragnar-bridge`: init, doctor, run, sync, publicar, env y exec."""
+"""Linea de comandos `ragnar-bridge`: init, doctor, run, sync, publicar, env, exec y ssh-agent."""
 
 import argparse
 import asyncio
@@ -6,6 +6,7 @@ import getpass
 import logging
 import os
 import shutil
+import socket
 import sys
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from .agents import crear_adaptadores
 from .api import VARIABLE_API, VARIABLE_TOKEN_AGENTE, ClienteRagnar, ErrorApi, token_del_entorno, url_api
 from .bridge import SALIDA_AUTH, ErrorFatal, ejecutar, plataforma_local, probar_conexion
 from .catalogo import publicar, sync_once
-from . import entornos
+from . import entornos, ssh_agente
 from .config import AGENTES, Config, ConfigError, cargar, guardar, ruta_por_defecto
 from .sincronizar import PREFIJOS_BOOTSTRAP, Registro, resumen
 
@@ -240,6 +241,32 @@ def _exec(args) -> int:
         return 1
 
 
+def _ssh_agent(args) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", stream=sys.stderr)
+    try:
+        cliente = ClienteRagnar(url_api(args.api), token_del_entorno(), "ragnar-bridge-ssh")
+        ruta = Path(args.socket).expanduser() if args.socket else ssh_agente.ruta_por_defecto()
+        agente = ssh_agente.Agente(cliente, socket.gethostname())
+        claves = agente.claves()
+        servidor = ssh_agente.crear_servidor(agente, ruta)
+    except (ErrorApi, ValueError, OSError) as e:
+        print(f"ragnar-bridge ssh-agent: {e}", file=sys.stderr)
+        return 1
+    print(f"SSH_AUTH_SOCK={ruta}; export SSH_AUTH_SOCK;", flush=True)
+    print(f"Agente SSH de Ragnar con {len(claves)} claves del Vault en {ruta}.", file=sys.stderr, flush=True)
+    try:
+        servidor.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        servidor.server_close()
+        try:
+            ruta.unlink()
+        except OSError:
+            pass
+    return 0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ragnar-bridge", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
@@ -323,6 +350,14 @@ def main() -> None:
     p_exec.add_argument("--api", help=ayuda_api)
     p_exec.add_argument("comando", nargs=argparse.REMAINDER, help="-- comando y sus argumentos")
     p_exec.set_defaults(fn=_exec)
+
+    p_ssh = sub.add_parser(
+        "ssh-agent",
+        help="sirve las claves SSH del Vault como ssh-agent; cada firma se aprueba en la app",
+    )
+    p_ssh.add_argument("--socket", help="ruta del socket (default $XDG_RUNTIME_DIR/ragnar-ssh-agent.sock)")
+    p_ssh.add_argument("--api", help=ayuda_api)
+    p_ssh.set_defaults(fn=_ssh_agent)
 
     args = parser.parse_args()
     if not args.cmd:
