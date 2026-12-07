@@ -1,4 +1,4 @@
-"""Linea de comandos `ragnar-bridge`: init, doctor, run, sync, publicar, env, exec y ssh-agent."""
+"""Linea de comandos `ragnar-bridge`: init, doctor, run, sync, publicar, env, exec, ssh-agent y secretos."""
 
 import argparse
 import asyncio
@@ -15,7 +15,7 @@ from .agents import crear_adaptadores
 from .api import VARIABLE_API, VARIABLE_TOKEN_AGENTE, ClienteRagnar, ErrorApi, token_del_entorno, url_api
 from .bridge import SALIDA_AUTH, ErrorFatal, ejecutar, plataforma_local, probar_conexion
 from .catalogo import publicar, sync_once
-from . import entornos, ssh_agente
+from . import entornos, secretos, ssh_agente
 from .config import AGENTES, Config, ConfigError, cargar, guardar, ruta_por_defecto
 from .sincronizar import PREFIJOS_BOOTSTRAP, Registro, resumen
 
@@ -276,6 +276,71 @@ def _ssh_agent(args) -> int:
     return 0
 
 
+def _empresa_del_vault(cliente: ClienteRagnar, referencia: str) -> int:
+    empresas = cliente.get("/vault/empresas") or []
+    buscada = referencia.strip().lower()
+    for empresa in empresas:
+        if buscada in (str(empresa["id"]), empresa["slug"].lower(), empresa["nombre"].lower()):
+            return empresa["id"]
+    disponibles = ", ".join(e["slug"] for e in empresas) or "ninguna"
+    raise ErrorApi(f"No hay una empresa del Vault «{referencia}» que puedas ver (tenés: {disponibles}).")
+
+
+def _secretos(args) -> int:
+    raices = [Path(r).expanduser() for r in args.rutas] or [Path.home()]
+    print(f"Revisando {', '.join(str(r) for r in raices)}…", file=sys.stderr, flush=True)
+    hallazgos, revisados = secretos.buscar(
+        raices,
+        lambda n: print(f"  {n} archivos revisados…", file=sys.stderr, flush=True),
+        ocultas=args.ocultas,
+    )
+    casa = Path.home()
+    for hallazgo in hallazgos:
+        print("  " + hallazgo.describir(casa))
+    print(f"{len(hallazgos)} hallazgos en {revisados} archivos revisados.")
+    if revisados >= secretos.TOPE_ARCHIVOS:
+        print(
+            f"Se llegó al tope de {secretos.TOPE_ARCHIVOS} archivos: pasá carpetas más chicas para revisar el resto.",
+            file=sys.stderr,
+        )
+    if not hallazgos:
+        return 0
+    if not args.importar:
+        print("Para pasarlos al Vault: ragnar-bridge secretos --importar --empresa <slug> [rutas]")
+        return 0
+    if not args.empresa:
+        print("ragnar-bridge secretos: --importar necesita --empresa (id o slug).", file=sys.stderr)
+        return 2
+    if not args.si and not sys.stdin.isatty():
+        print("ragnar-bridge secretos: sin terminal para preguntar; usá --si para importar todo.", file=sys.stderr)
+        return 2
+    try:
+        cliente = ClienteRagnar(url_api(args.api), token_del_entorno(), "ragnar-bridge-secretos")
+        empresa_id = _empresa_del_vault(cliente, args.empresa)
+    except (ErrorApi, ValueError) as e:
+        print(f"ragnar-bridge secretos: {e}", file=sys.stderr)
+        return 1
+    importados = 0
+    for hallazgo in hallazgos:
+        if not args.si:
+            respuesta = input(f"¿Importar {hallazgo.describir(casa)}? [s/N] ").strip().lower()
+            if respuesta not in ("s", "si", "sí", "y", "yes"):
+                continue
+        try:
+            creado = cliente.post("/vault/entidades", secretos.cuerpo_para_vault(hallazgo, empresa_id))
+        except ErrorApi as e:
+            motivo = f"HTTP {e.status}" if e.status == 422 else str(e)
+            print(f"  no se pudo importar {hallazgo.ruta}: {motivo}", file=sys.stderr)
+            continue
+        importados += 1
+        print(f"  → ítem {creado['id']} del Vault ({creado['tipo']})")
+    print(
+        f"{importados} importados. Los archivos originales siguen igual: borralos o reemplazalos "
+        "cuando ya uses el Vault (ragnar-bridge exec, ragnar-bridge ssh-agent)."
+    )
+    return 0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ragnar-bridge", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
@@ -367,6 +432,22 @@ def main() -> None:
     p_ssh.add_argument("--socket", help="ruta del socket (default $XDG_RUNTIME_DIR/ragnar-ssh-agent.sock)")
     p_ssh.add_argument("--api", help=ayuda_api)
     p_ssh.set_defaults(fn=_ssh_agent)
+
+    p_sec = sub.add_parser(
+        "secretos",
+        help="busca secretos en texto plano (.env, claves SSH, tokens) y ofrece pasarlos al Vault",
+    )
+    p_sec.add_argument("rutas", nargs="*", help="carpetas o archivos a revisar (default: tu carpeta personal)")
+    p_sec.add_argument(
+        "--ocultas",
+        action="store_true",
+        help="entra también en todas las carpetas ocultas (por defecto solo .ssh, .aws, .docker, .kube, .config y .github)",
+    )
+    p_sec.add_argument("--importar", action="store_true", help="sube lo encontrado al Vault, preguntando uno por uno")
+    p_sec.add_argument("--si", action="store_true", help="con --importar, importa todo sin preguntar")
+    p_sec.add_argument("--empresa", help="id o slug de la empresa del Vault donde importar")
+    p_sec.add_argument("--api", help=ayuda_api)
+    p_sec.set_defaults(fn=_secretos)
 
     args = parser.parse_args()
     if not args.cmd:

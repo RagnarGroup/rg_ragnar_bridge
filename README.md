@@ -553,6 +553,46 @@ El token se toma de `RAGNAR_AGENT_TOKEN` (variable de usuario). Si el servicio
 - Cada firma queda en la auditoría del Vault con la acción `firma_ssh` y la
   máquina.
 
+## Secretos sueltos: `secretos` (0.24.0+)
+
+`ragnar-bridge secretos` revisa esta máquina buscando secretos en texto plano y
+ofrece pasarlos al Vault. Funciona en Linux, macOS y Windows.
+
+```sh
+ragnar-bridge secretos                       # revisa tu carpeta personal
+ragnar-bridge secretos ~/proyectos /etc/app  # o las carpetas que digas
+ragnar-bridge secretos ~/proyectos --importar --empresa uso-personal
+```
+
+Qué busca:
+
+- **Archivos `.env`** con variables que parecen secretos (`*_PASSWORD`,
+  `*_TOKEN`, `API_KEY`, `DATABASE_URL`…). Se ignoran `.env.example`, `.sample`
+  y `.template`.
+- **Claves SSH privadas**, marcando las que no tienen passphrase y, en Linux y
+  macOS, las que tienen permisos abiertos.
+- **Tokens con formato conocido** dentro de cualquier archivo de texto: GitHub,
+  AWS, Slack, OpenAI, Anthropic, Google, Stripe y los tokens de agente de Ragnar
+  (`ragagt_`). Las API keys de Firebase (`google-services.json`,
+  `firebase_options.dart`…) no cuentan, porque son públicas por diseño.
+
+Nunca muestra un valor: solo el tipo, la ruta, la línea y las primeras letras.
+No entra en `.git`, `node_modules`, entornos virtuales, carpetas de build ni
+cachés, y de las carpetas ocultas solo revisa `.ssh`, `.aws`, `.docker`,
+`.kube`, `.config` y `.github` (con `--ocultas` revisa todas). Se saltea los
+binarios y los archivos de más de 512 KB, y para a los 100 000 archivos.
+
+Con `--importar --empresa <id o slug>` pregunta uno por uno (o todo junto, con
+`--si`) y crea en el Vault, como ítem privado en la carpeta *Importado*:
+
+- un **Entorno** por cada `.env`, con todas sus variables;
+- una **Clave SSH** por cada clave privada, con su `.pub` si está al lado;
+- un **Token de acceso** por cada token, con la ruta y la línea en las notas.
+
+Los archivos originales no se tocan. Cuando ya uses el Vault (`exec`,
+`ssh-agent`), borralos o reemplazalos vos. Necesita el token personal en
+`RAGNAR_AGENT_TOKEN` solo para importar.
+
 ## Paso 5 — Verificá
 
 ```sh
@@ -714,7 +754,7 @@ Tu configuración (`~/.config/ragnar-bridge/config.json`, con el token del servi
 
 Si preferís, volver a correr el comando de instalación que muestra la app (Paso 4) también actualiza y reinicia.
 
-Versiones que importan: **0.3.2** manda a cada turno el token de tickets de quien escribe; **0.3.3** arregla la URL del MCP de tickets (sin ella el agente decía que no tenía las tools de tickets); **0.5.0** suma Codex CLI; **0.5.1** fija su modelo (`gpt-5.6-terra`) y razonamiento (`medium`) en cada turno; **0.6.0** informa a Ragnar la cuota de Antigravity y de Codex (la app la muestra en *Mis servidores* y en `/usage`); **0.7.0** suma Hermes Agent; **0.8.0** deja editar archivos de configuración desde la app; **0.9.0** recibe imágenes adjuntas en el chat; **0.10.0** suma el protocolo 2, la sincronización automática de agentes (`sync --once`, `publicar`) y los arreglos de la auditoría (permisos por conversación, procesos huérfanos, tope por turno). **0.11.0** informa la cuota real de Claude Code; **0.11.1** renueva su token vencido a través del CLI y respeta los 429; **0.12.0** consulta la cuota solo cuando la app la pide (`/usage`, frame `probe`): los sondeos de rutina (al conectar y cada 120 s) reportan versión y sesión y conservan la última cuota conocida. **0.12.1** sella cada cuota consultada con `quota_at` para que la app sepa cuándo llegó la nueva. **0.13.0** devuelve al chat las imágenes que genera el agente (carpeta de salidas por turno, frame `image`) y le da a Antigravity acceso a la carpeta de adjuntos. **0.14.0** deja conectar Claude Code, Codex y Antigravity desde la app (frames `login` y `login_state`). **0.14.1** espera a los conectores de claude.ai al arrancar cada turno de Claude (`claude_espera_conectores`). **0.14.2** acepta autorizar desde la app comandos con ruta absoluta, `~/` o `./` (por ejemplo el Chromium de Playwright); los intérpretes con comodín siguen rechazados. **0.15.0** deja elegir la carpeta de trabajo de cada conversación (frame `dirs`, `run.cwd`). **0.16.0** suma Cursor CLI (`agent`). **0.17.0** deja desconectar Claude Code, Codex y Cursor desde la app (`login {op: logout}`, campo `desconectable` del sondeo). **0.18.0** informa las métricas del servidor para que aparezca en Recursos de la app (frame `stats`, solo Linux). **0.19.0** deja desconectar Antigravity desde la app (borra su token, como `/logout`; solo Linux). **0.20.0** quita Hermes Agent: una config vieja que lo nombre en `agents` o `agent` arranca igual con los demás CLIs, y `hermes_cmd` se ignora. **0.21.0** suma `env` y `exec` para usar los entornos del Vault en la terminal. **0.22.0** le da a Cursor las tools de tickets de Ragnar en cada turno, con el mismo puente stdio que Antigravity y Codex. **0.23.0** suma `ssh-agent` con las claves SSH del Vault (socket Unix, o named pipe en Windows), con aprobación de cada firma en la app; **0.23.1** abre el socket o pipe antes de consultar las claves, así el primer `ssh` no lo encuentra cerrado.
+Versiones que importan: **0.3.2** manda a cada turno el token de tickets de quien escribe; **0.3.3** arregla la URL del MCP de tickets (sin ella el agente decía que no tenía las tools de tickets); **0.5.0** suma Codex CLI; **0.5.1** fija su modelo (`gpt-5.6-terra`) y razonamiento (`medium`) en cada turno; **0.6.0** informa a Ragnar la cuota de Antigravity y de Codex (la app la muestra en *Mis servidores* y en `/usage`); **0.7.0** suma Hermes Agent; **0.8.0** deja editar archivos de configuración desde la app; **0.9.0** recibe imágenes adjuntas en el chat; **0.10.0** suma el protocolo 2, la sincronización automática de agentes (`sync --once`, `publicar`) y los arreglos de la auditoría (permisos por conversación, procesos huérfanos, tope por turno). **0.11.0** informa la cuota real de Claude Code; **0.11.1** renueva su token vencido a través del CLI y respeta los 429; **0.12.0** consulta la cuota solo cuando la app la pide (`/usage`, frame `probe`): los sondeos de rutina (al conectar y cada 120 s) reportan versión y sesión y conservan la última cuota conocida. **0.12.1** sella cada cuota consultada con `quota_at` para que la app sepa cuándo llegó la nueva. **0.13.0** devuelve al chat las imágenes que genera el agente (carpeta de salidas por turno, frame `image`) y le da a Antigravity acceso a la carpeta de adjuntos. **0.14.0** deja conectar Claude Code, Codex y Antigravity desde la app (frames `login` y `login_state`). **0.14.1** espera a los conectores de claude.ai al arrancar cada turno de Claude (`claude_espera_conectores`). **0.14.2** acepta autorizar desde la app comandos con ruta absoluta, `~/` o `./` (por ejemplo el Chromium de Playwright); los intérpretes con comodín siguen rechazados. **0.15.0** deja elegir la carpeta de trabajo de cada conversación (frame `dirs`, `run.cwd`). **0.16.0** suma Cursor CLI (`agent`). **0.17.0** deja desconectar Claude Code, Codex y Cursor desde la app (`login {op: logout}`, campo `desconectable` del sondeo). **0.18.0** informa las métricas del servidor para que aparezca en Recursos de la app (frame `stats`, solo Linux). **0.19.0** deja desconectar Antigravity desde la app (borra su token, como `/logout`; solo Linux). **0.20.0** quita Hermes Agent: una config vieja que lo nombre en `agents` o `agent` arranca igual con los demás CLIs, y `hermes_cmd` se ignora. **0.21.0** suma `env` y `exec` para usar los entornos del Vault en la terminal. **0.22.0** le da a Cursor las tools de tickets de Ragnar en cada turno, con el mismo puente stdio que Antigravity y Codex. **0.23.0** suma `ssh-agent` con las claves SSH del Vault (socket Unix, o named pipe en Windows), con aprobación de cada firma en la app; **0.23.1** abre el socket o pipe antes de consultar las claves, así el primer `ssh` no lo encuentra cerrado. **0.24.0** suma `secretos`, que busca secretos en texto plano (`.env`, claves SSH y tokens) y los pasa al Vault.
 
 ## Desinstalar
 
