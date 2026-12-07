@@ -481,7 +481,8 @@ rechazada. Solo Linux y macOS.
 
 ```sh
 export RAGNAR_AGENT_TOKEN=ragagt_...           # tu token personal
-eval "$(ragnar-bridge ssh-agent &)"            # o como servicio, abajo
+ragnar-bridge ssh-agent --socket ~/.ssh/ragnar-agent.sock &   # o como servicio, abajo
+export SSH_AUTH_SOCK=~/.ssh/ragnar-agent.sock
 ssh-add -L                                     # lista las claves del Vault
 ssh git@github.com                             # pide la firma: aprobala en la app
 ```
