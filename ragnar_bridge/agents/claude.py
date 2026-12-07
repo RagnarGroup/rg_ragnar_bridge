@@ -1,5 +1,6 @@
 """Adaptador de Claude Code: arma su comando, detecta si una sesion sigue viva,
-concede permisos por conversacion, escribe el MCP de tickets de cada turno, espera
+concede permisos por conversacion, declara el MCP de tickets (un solo archivo sin
+secretos: el token de cada turno va en el entorno de `claude`), espera
 a que lleguen los conectores de claude.ai (en -p se cargan en segundo plano y un
 turno corto arrancaria sin ellos) y lee
 la cuota (con el token OAuth del CLI, que renueva el propio CLI si vencio, y sin
@@ -80,36 +81,56 @@ def conceder_permiso(estado_dir: Path, session_id: str, tool: str) -> bool:
     return True
 
 
-def escribir_mcp_config(
-    cfg: Config, estado_dir: Path, username: str, token: Optional[str], session_id: str
-) -> Optional[str]:
-    if not token:
-        return None
+MCP_CONFIG = "mcp-config-tickets.json"
+VARIABLE_TOKEN_MCP = "RAGNAR_MCP_TICKETS_TOKEN"
+VARIABLE_AGENTE_MCP = "RAGNAR_MCP_TICKETS_AGENTE"
+
+
+def _borrar_configs_viejas(estado_dir: Path) -> None:
+    for vieja in estado_dir.glob("mcp-config-*"):
+        if vieja.name == MCP_CONFIG:
+            continue
+        try:
+            vieja.unlink()
+        except OSError:
+            log.debug("No se pudo borrar %s", vieja, exc_info=True)
+
+
+def escribir_mcp_config(cfg: Config, estado_dir: Path) -> Optional[str]:
     url = url_mcp_tickets(cfg.url)
     if not url:
         return None
     estado_dir.mkdir(parents=True, exist_ok=True)
-    ruta = estado_dir / f"mcp-config-{session_id}.json"
-    contenido = {
-        "mcpServers": {
-            "tickets": {
-                "type": "http",
-                "url": url,
-                "headers": {
-                    "Authorization": f"Bearer {token}",
-                    "X-Agent-Name": username,
-                },
+    _borrar_configs_viejas(estado_dir)
+    ruta = estado_dir / MCP_CONFIG
+    contenido = json.dumps(
+        {
+            "mcpServers": {
+                "tickets": {
+                    "type": "http",
+                    "url": url,
+                    "headers": {
+                        "Authorization": "Bearer ${" + VARIABLE_TOKEN_MCP + "}",
+                        "X-Agent-Name": "${" + VARIABLE_AGENTE_MCP + "}",
+                    },
+                }
             }
-        }
-    }
-    tmp = ruta.with_name(ruta.name + f".tmp-{os.getpid()}")
-    tmp.write_text(json.dumps(contenido, indent=2) + "\n", encoding="utf-8")
+        },
+        indent=2,
+    ) + "\n"
     try:
-        os.chmod(tmp, 0o600)
+        if ruta.read_text(encoding="utf-8") == contenido:
+            return str(ruta)
     except OSError:
         pass
+    tmp = ruta.with_name(ruta.name + f".tmp-{os.getpid()}")
+    tmp.write_text(contenido, encoding="utf-8")
     os.replace(tmp, ruta)
     return str(ruta)
+
+
+def entorno_de_tickets(username: str, token: str) -> dict:
+    return {VARIABLE_TOKEN_MCP: token, VARIABLE_AGENTE_MCP: username or "claude"}
 
 
 class ClaudeAdaptador(Adaptador):
@@ -227,11 +248,11 @@ class ClaudeAdaptador(Adaptador):
                 turno.conceder,
             )
         limpiar_lock_sesion(cfg, turno.session_id)
-        mcp = escribir_mcp_config(
-            cfg, self.estado_dir, username, token_de_tickets(cfg, turno), turno.session_id
-        )
+        token = token_de_tickets(cfg, turno)
+        mcp = escribir_mcp_config(cfg, self.estado_dir) if token else None
+        extra = entorno_de_tickets(username, token) if mcp else None
         ajustes = escribir_ajustes(self.estado_dir, turno.session_id, cfg.claude_espera_conectores)
-        return construir_comando(cfg, turno, mcp, ajustes)
+        return construir_comando(cfg, turno, mcp, ajustes, extra)
 
 
 def ruta_ajustes(estado_dir: Path, session_id: str) -> Path:
@@ -262,7 +283,11 @@ def escribir_ajustes(estado_dir: Path, session_id: str, espera: float) -> Option
 
 
 def construir_comando(
-    cfg: Config, turno: Turno, mcp_config: Optional[str], settings: Optional[str] = None
+    cfg: Config,
+    turno: Turno,
+    mcp_config: Optional[str],
+    settings: Optional[str] = None,
+    entorno_extra: Optional[dict] = None,
 ) -> Comando:
     reanudar = hay_sesion(cfg, turno.session_id, turno.cwd)
     texto = turno.prompt if reanudar else turno.prompt_fallback
@@ -287,7 +312,12 @@ def construir_comando(
         cmd += ["--add-dir", *dirs]
     cmd += ["--resume" if reanudar else "--session-id", turno.session_id, texto]
 
-    return Comando(cmd, _entorno(cfg))
+    entorno = _entorno(cfg)
+    entorno.pop(VARIABLE_TOKEN_MCP, None)
+    entorno.pop(VARIABLE_AGENTE_MCP, None)
+    if entorno_extra:
+        entorno.update(entorno_extra)
+    return Comando(cmd, entorno)
 
 
 def _espera_429(error: urllib.error.HTTPError) -> float:
