@@ -1,4 +1,4 @@
-"""Linea de comandos `ragnar-bridge`: init, doctor, run, sync y publicar."""
+"""Linea de comandos `ragnar-bridge`: init, doctor, run, sync, publicar, env y exec."""
 
 import argparse
 import asyncio
@@ -14,6 +14,7 @@ from .agents import crear_adaptadores
 from .api import VARIABLE_API, VARIABLE_TOKEN_AGENTE, ClienteRagnar, ErrorApi, token_del_entorno, url_api
 from .bridge import SALIDA_AUTH, ErrorFatal, ejecutar, plataforma_local, probar_conexion
 from .catalogo import publicar, sync_once
+from . import entornos
 from .config import AGENTES, Config, ConfigError, cargar, guardar, ruta_por_defecto
 from .sincronizar import PREFIJOS_BOOTSTRAP, Registro, resumen
 
@@ -215,6 +216,30 @@ def _publicar(args) -> int:
     return 0
 
 
+def _env(args) -> int:
+    try:
+        cliente = ClienteRagnar(url_api(args.api), token_del_entorno(), "ragnar-bridge-env")
+        variables = entornos.resolver(cliente, args.entorno)
+    except (ErrorApi, ValueError, OSError) as e:
+        print(f"ragnar-bridge env: {e}", file=sys.stderr)
+        return 1
+    sys.stdout.write(entornos.a_dotenv(variables))
+    return 0
+
+
+def _exec(args) -> int:
+    comando = list(args.comando)
+    if comando[:1] == ["--"]:
+        comando = comando[1:]
+    try:
+        cliente = ClienteRagnar(url_api(args.api), token_del_entorno(), "ragnar-bridge-exec")
+        variables = entornos.resolver(cliente, args.entorno)
+        return entornos.ejecutar(variables, comando)
+    except (ErrorApi, ValueError, OSError) as e:
+        print(f"ragnar-bridge exec: {e}", file=sys.stderr)
+        return 1
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ragnar-bridge", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
@@ -276,6 +301,28 @@ def main() -> None:
     p_pub.add_argument("--api", help=ayuda_api)
     p_pub.add_argument("carpeta", help="raíz que contiene .claude/agents/, .claude/skills/, ...")
     p_pub.set_defaults(fn=_publicar)
+
+    p_env = sub.add_parser(
+        "env",
+        help="imprime uno o más entornos del Vault en formato .env (el último pisa variables repetidas)",
+    )
+    p_env.add_argument("entorno", nargs="+", help="id o nombre exacto del entorno")
+    p_env.add_argument("--api", help=ayuda_api)
+    p_env.set_defaults(fn=_env)
+
+    p_exec = sub.add_parser(
+        "exec",
+        help="corre un comando con las variables de un entorno del Vault, sin escribirlas a disco",
+    )
+    p_exec.add_argument(
+        "--entorno",
+        required=True,
+        action="append",
+        help="id o nombre exacto del entorno; repetible, el último pisa variables repetidas",
+    )
+    p_exec.add_argument("--api", help=ayuda_api)
+    p_exec.add_argument("comando", nargs=argparse.REMAINDER, help="-- comando y sus argumentos")
+    p_exec.set_defaults(fn=_exec)
 
     args = parser.parse_args()
     if not args.cmd:
