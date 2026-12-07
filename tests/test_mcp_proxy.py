@@ -11,7 +11,7 @@ import pytest
 
 from ragnar_bridge.agents.agy import AgyAdaptador
 from ragnar_bridge.config import Config
-from ragnar_bridge.mcp_proxy import Puente, bucle
+from ragnar_bridge.mcp_proxy import Puente, bucle, variables_de_ancestros
 from ragnar_bridge.protocolo import validar_run
 
 
@@ -159,6 +159,45 @@ def test_si_agy_no_acepta_el_mcp_el_turno_sigue_sin_tickets(tmp_path):
     agy._mcp_intentos = 3
     env = agy.entorno(_turno(tickets_token="ragagt_ana"))
     assert "RAGNAR_TICKETS_TOKEN" not in env
+
+
+def _ancestros(mapa_env, mapa_ppid):
+    def status(pid):
+        return f"PPid:\t{mapa_ppid[pid]}\n"
+
+    def environ(pid):
+        return mapa_env.get(pid, b"")
+
+    return status, environ
+
+
+def test_el_ancestro_mas_cercano_con_par_completo_aporta_el_token():
+    status, environ = _ancestros(
+        {
+            10: (
+                b"RAGNAR_TICKETS_URL=https://panel.ejemplo/api/v1/mcp/\0"
+                b"RAGNAR_TICKETS_TOKEN=ragagt_cerca\0"
+                b"RAGNAR_TICKETS_AGENT=cursor\0"
+            ),
+            5: b"RAGNAR_TICKETS_URL=https://otro/api/v1/mcp/\0RAGNAR_TICKETS_TOKEN=ragagt_lejos\0",
+        },
+        {10: 5, 5: 1},
+    )
+    halladas = variables_de_ancestros(10, status, environ)
+    assert halladas["RAGNAR_TICKETS_TOKEN"] == "ragagt_cerca"
+    assert halladas["RAGNAR_TICKETS_URL"] == "https://panel.ejemplo/api/v1/mcp/"
+    assert halladas["RAGNAR_TICKETS_AGENT"] == "cursor"
+
+
+def test_sin_par_completo_no_mezcla_el_token_de_un_proceso_con_la_url_de_otro():
+    status, environ = _ancestros(
+        {
+            10: b"RAGNAR_TICKETS_TOKEN=ragagt_cerca\0",
+            5: b"RAGNAR_TICKETS_URL=https://panel.ejemplo/api/v1/mcp/\0",
+        },
+        {10: 5, 5: 1},
+    )
+    assert variables_de_ancestros(10, status, environ) == {}
 
 
 def test_una_respuesta_mas_grande_que_el_tope_es_error(ragnar_http, monkeypatch):

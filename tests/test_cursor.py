@@ -13,6 +13,7 @@ from ragnar_bridge import PROTOCOLO
 from ragnar_bridge.agents.cursor import CursorAdaptador, sesion_desde_status
 from ragnar_bridge.bridge import ejecutar, probar_conexion
 from ragnar_bridge.config import Config
+from ragnar_bridge.protocolo import validar_run
 
 
 def _cfg(tmp_path, ragnar, **kw) -> Config:
@@ -116,7 +117,7 @@ async def test_primer_turno_lleva_las_instrucciones_y_el_segundo_reanuda(arranca
     sesion = estado["sesiones"][tid]["cursor_session_id"]
     assert primero[primero.index("--") + 1] == "PROTOCOLO\n\n---\n\n--help"
     assert "--resume" not in primero
-    assert "--force" in primero and "disabled" in primero
+    assert "--force" in primero and "--approve-mcps" in primero and "disabled" in primero
     assert segundo[segundo.index("--resume") + 1] == sesion
     assert segundo[segundo.index("--") + 1] == "dos"
 
@@ -147,6 +148,68 @@ async def test_conceder_deja_un_warning(arrancar, ragnar, caplog):
         _, fin = await ragnar.hasta_done(tid)
     assert fin["type"] == "done"
     assert any("Cursor" in r.getMessage() and "docker ps" in r.getMessage() for r in caplog.records)
+
+
+def test_el_turno_declara_el_mcp_de_tickets_sin_guardar_el_token(tmp_path, monkeypatch):
+    destino = tmp_path / "mcp.json"
+    monkeypatch.setattr("ragnar_bridge.agents.cursor.ruta_mcp_usuario", lambda: destino)
+    cfg = Config(
+        url="wss://panel.ragnargroup.app/api/v1/bridge/ws",
+        token="t",
+        agents=["cursor"],
+        cursor_cmd=["agent"],
+        tickets_token="ragagt_config",
+    )
+    turno = validar_run(run(str(uuid.uuid4()), tickets_token="ragagt_turno"))
+    cmd = CursorAdaptador(cfg, tmp_path).preparar(turno, "ana")
+    assert cmd.env["RAGNAR_TICKETS_TOKEN"] == "ragagt_turno"
+    assert cmd.env["RAGNAR_TICKETS_URL"] == "https://panel.ragnargroup.app/api/v1/mcp/"
+    assert cmd.env["RAGNAR_TICKETS_AGENT"] == "ana"
+    assert "--approve-mcps" in cmd.argv
+    datos = json.loads(destino.read_text(encoding="utf-8"))
+    assert datos["mcpServers"]["tickets"] == {
+        "command": sys.executable,
+        "args": ["-m", "ragnar_bridge.mcp_proxy"],
+    }
+    assert "ragagt" not in destino.read_text(encoding="utf-8")
+    datos["mcpServers"]["otro"] = {"command": "echo"}
+    destino.write_text(json.dumps(datos), encoding="utf-8")
+    CursorAdaptador(cfg, tmp_path).preparar(turno, "ana")
+    assert json.loads(destino.read_text(encoding="utf-8"))["mcpServers"]["otro"] == {"command": "echo"}
+
+
+def test_sin_token_de_turno_no_declara_el_mcp(tmp_path, monkeypatch):
+    destino = tmp_path / "mcp.json"
+    monkeypatch.setattr("ragnar_bridge.agents.cursor.ruta_mcp_usuario", lambda: destino)
+    monkeypatch.setenv("RAGNAR_TICKETS_TOKEN", "ragagt_ajeno")
+    cfg = Config(
+        url="wss://panel.ragnargroup.app/api/v1/bridge/ws",
+        token="t",
+        agents=["cursor"],
+        cursor_cmd=["agent"],
+        tickets_token="ragagt_config",
+    )
+    turno = validar_run(run(str(uuid.uuid4()), tickets_token=None))
+    cmd = CursorAdaptador(cfg, tmp_path).preparar(turno, "ana")
+    assert "RAGNAR_TICKETS_TOKEN" not in cmd.env
+    assert not destino.exists()
+
+
+def test_un_mcp_json_roto_no_se_pisa_y_el_turno_sigue(tmp_path, monkeypatch):
+    destino = tmp_path / "mcp.json"
+    destino.write_text("{", encoding="utf-8")
+    monkeypatch.setattr("ragnar_bridge.agents.cursor.ruta_mcp_usuario", lambda: destino)
+    cfg = Config(
+        url="wss://panel.ragnargroup.app/api/v1/bridge/ws",
+        token="t",
+        agents=["cursor"],
+        cursor_cmd=["agent"],
+    )
+    turno = validar_run(run(str(uuid.uuid4()), tickets_token="ragagt_turno"))
+    cmd = CursorAdaptador(cfg, tmp_path).preparar(turno, "ana")
+    assert destino.read_text(encoding="utf-8") == "{"
+    assert "RAGNAR_TICKETS_TOKEN" not in cmd.env
+    assert "--" in cmd.argv
 
 
 async def test_probar_conexion_anuncia_cursor(ragnar):

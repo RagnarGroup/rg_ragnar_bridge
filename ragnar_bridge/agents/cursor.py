@@ -1,14 +1,9 @@
-"""Adaptador de Cursor CLI (`agent`).
-
-* Un turno es `agent --print --force --trust` con `stream-json` y salida parcial.
-  `TraductorCursor` convierte ese NDJSON al de Claude Code.
-* Cursor asigna el `session_id`: se guarda en `cursor-estado.json` y el turno
-  siguiente lo retoma con `--resume`.
-* Sin system prompt propio: las instrucciones van antepuestas al primer prompt.
-* `--force` y `--sandbox disabled` evitan que el modo headless se quede pidiendo
-  aprobacion. No hay tarjeta Autorizar.
-* El login de la app es `agent login` con `NO_OPEN_BROWSER=1`: imprime el link
-  y el proceso termina solo cuando el navegador completa la sesion.
+"""Adaptador de Cursor CLI (`agent`): un turno es `agent --print --force --trust`
+en `stream-json`, traducido al NDJSON de Claude Code; la sesion se retoma con
+`--resume` desde `cursor-estado.json` y las instrucciones van antes del primer
+prompt. El login de la app es `agent login` con `NO_OPEN_BROWSER=1`. Las tools
+de tickets son el puente `mcp_proxy`, declarado una vez en `~/.cursor/mcp.json`:
+el token del turno viaja en el entorno de `agent`, nunca en el json.
 """
 
 import json
@@ -16,10 +11,12 @@ import logging
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from ..protocolo import _PATRON_UUID, Turno
+from ..tickets import token_de_tickets, url_mcp_tickets
 from .base import Adaptador, Comando, RecetaLogin, Traductor, patron
 
 log = logging.getLogger("ragnar_bridge")
@@ -29,6 +26,37 @@ _TOPE_SALIDA = 8000
 _TOPE_ENTRADA = 200
 _CLAVES_SESION = ("loggedIn", "authenticated", "isAuthenticated", "logged_in")
 _NO_SESION = ("not logged", "not authenticated", "no autentic")
+NOMBRE_MCP = "tickets"
+_CLAVES_TICKETS = ("RAGNAR_TICKETS_URL", "RAGNAR_TICKETS_TOKEN", "RAGNAR_TICKETS_AGENT")
+
+
+def ruta_mcp_usuario() -> Path:
+    return Path.home() / ".cursor" / "mcp.json"
+
+
+def escribir_mcp_usuario(ruta: Path, comando: str) -> None:
+    if ruta.is_file():
+        datos = json.loads(ruta.read_text(encoding="utf-8"))
+    else:
+        datos = {}
+    if not isinstance(datos, dict):
+        datos = {}
+    servers = datos.get("mcpServers")
+    if not isinstance(servers, dict):
+        servers = {}
+    deseado = {"command": comando, "args": ["-m", "ragnar_bridge.mcp_proxy"]}
+    if servers.get(NOMBRE_MCP) == deseado:
+        return
+    servers[NOMBRE_MCP] = deseado
+    datos["mcpServers"] = servers
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ruta.with_name(ruta.name + f".tmp-{os.getpid()}")
+    tmp.write_text(json.dumps(datos, indent=2) + "\n", encoding="utf-8")
+    try:
+        os.chmod(tmp, 0o600)
+    except OSError:
+        pass
+    os.replace(tmp, ruta)
 
 
 def sesion_desde_status(stdout: str, stderr: str, codigo: int) -> Optional[bool]:
@@ -65,6 +93,29 @@ class CursorAdaptador(Adaptador):
 
     def _entorno(self) -> Dict[str, str]:
         return os.environ.copy()
+
+    def asegurar_mcp(self) -> bool:
+        if getattr(self, "_mcp_listo", False):
+            return True
+        try:
+            escribir_mcp_usuario(ruta_mcp_usuario(), sys.executable)
+        except (OSError, json.JSONDecodeError) as e:
+            log.warning("No se pudo registrar el MCP de tickets en Cursor: %s", e)
+            return False
+        self._mcp_listo = True
+        return True
+
+    def _entorno_turno(self, turno: Turno, username: str) -> Dict[str, str]:
+        env = self._entorno()
+        for clave in _CLAVES_TICKETS:
+            env.pop(clave, None)
+        token = token_de_tickets(self.cfg, turno)
+        url = url_mcp_tickets(self.cfg.url)
+        if token and url and self.asegurar_mcp():
+            env["RAGNAR_TICKETS_URL"] = url
+            env["RAGNAR_TICKETS_TOKEN"] = token
+            env["RAGNAR_TICKETS_AGENT"] = username or "cursor"
+        return env
 
     def receta_login(self) -> RecetaLogin:
         env = self._entorno()
@@ -143,6 +194,7 @@ class CursorAdaptador(Adaptador):
             "--print",
             "--force",
             "--trust",
+            "--approve-mcps",
             "--sandbox",
             "disabled",
             "--output-format",
@@ -154,7 +206,7 @@ class CursorAdaptador(Adaptador):
         if reanudar:
             argv += ["--resume", guardada]
         argv += ["--", texto]
-        return Comando(argv, self._entorno())
+        return Comando(argv, self._entorno_turno(turno, username))
 
     def traductor(self, turno: Turno) -> "TraductorCursor":
         return TraductorCursor(self, turno)
