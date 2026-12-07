@@ -252,9 +252,14 @@ def _ssh_agent(args) -> int:
         else:
             ruta = Path(args.socket).expanduser()
         agente = ssh_agente.Agente(cliente, socket.gethostname())
-        claves = agente.claves()
         servidor = ssh_agente.crear_servidor(agente, ruta)
     except (ErrorApi, ValueError, OSError) as e:
+        print(f"ragnar-bridge ssh-agent: {e}", file=sys.stderr)
+        return 1
+    try:
+        claves = agente.claves()
+    except (ErrorApi, ValueError, OSError) as e:
+        servidor.server_close()
         print(f"ragnar-bridge ssh-agent: {e}", file=sys.stderr)
         return 1
     if os.name == "nt":

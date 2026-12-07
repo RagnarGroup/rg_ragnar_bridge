@@ -2,6 +2,7 @@ import base64
 import os
 import socket
 import struct
+import sys
 import threading
 
 import pytest
@@ -144,3 +145,45 @@ def test_named_pipe_no_admite_dos_agentes():
     finally:
         servidor.shutdown()
         servidor.server_close()
+
+
+def test_cli_crea_el_canal_antes_de_pedir_las_claves(monkeypatch, capsys):
+    from ragnar_bridge import cli
+
+    orden = []
+
+    class Servidor:
+        def serve_forever(self):
+            orden.append("servir")
+
+        def server_close(self):
+            orden.append("cerrar")
+
+    def crear(agente, ruta):
+        orden.append("canal")
+        return Servidor()
+
+    claves_ok = [True]
+
+    def claves(self):
+        orden.append("claves")
+        if not claves_ok[0]:
+            raise ErrorApi("401 token invalido", 401)
+        return {}
+
+    monkeypatch.setenv("RAGNAR_AGENT_TOKEN", "ragagt_x")
+    monkeypatch.setattr(ssh_agente, "crear_servidor", crear)
+    monkeypatch.setattr(ssh_agente.Agente, "claves", claves)
+    monkeypatch.setattr(sys, "argv", ["ragnar-bridge", "ssh-agent", "--socket", "agente.sock"])
+    with pytest.raises(SystemExit) as salida:
+        cli.main()
+    assert salida.value.code == 0
+    assert orden == ["canal", "claves", "servir", "cerrar"]
+
+    orden.clear()
+    claves_ok[0] = False
+    with pytest.raises(SystemExit) as salida:
+        cli.main()
+    assert salida.value.code == 1
+    assert orden == ["canal", "claves", "cerrar"]
+    assert "401 token invalido" in capsys.readouterr().err
