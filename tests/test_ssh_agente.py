@@ -124,3 +124,23 @@ def test_socket_unix_de_punta_a_punta(tmp_path):
     finally:
         servidor.shutdown()
         servidor.server_close()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="named pipe de Windows")
+def test_named_pipe_no_admite_dos_agentes():
+    import uuid
+
+    nombre = r"\\.\pipe\ragnar-prueba-" + uuid.uuid4().hex[:8]
+    servidor = ssh_agente.crear_servidor(_agente(ClienteFalso()), nombre)
+    hilo = threading.Thread(target=servidor.serve_forever, daemon=True)
+    hilo.start()
+    try:
+        with pytest.raises(ValueError, match="Ya hay un agente"):
+            ssh_agente.crear_servidor(_agente(ClienteFalso()), nombre)
+        with open(nombre, "r+b", buffering=0) as pipe:
+            pipe.write(ssh_agente._string(bytes([ssh_agente.PEDIR_IDENTIDADES])))
+            largo = struct.unpack(">I", pipe.read(4))[0]
+            assert pipe.read(largo)[0] == ssh_agente.IDENTIDADES
+    finally:
+        servidor.shutdown()
+        servidor.server_close()

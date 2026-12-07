@@ -245,14 +245,22 @@ def _ssh_agent(args) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", stream=sys.stderr)
     try:
         cliente = ClienteRagnar(url_api(args.api), token_del_entorno(), "ragnar-bridge-ssh")
-        ruta = Path(args.socket).expanduser() if args.socket else ssh_agente.ruta_por_defecto()
+        if not args.socket:
+            ruta = ssh_agente.ruta_por_defecto()
+        elif os.name == "nt":
+            ruta = args.socket
+        else:
+            ruta = Path(args.socket).expanduser()
         agente = ssh_agente.Agente(cliente, socket.gethostname())
         claves = agente.claves()
         servidor = ssh_agente.crear_servidor(agente, ruta)
     except (ErrorApi, ValueError, OSError) as e:
         print(f"ragnar-bridge ssh-agent: {e}", file=sys.stderr)
         return 1
-    print(f"SSH_AUTH_SOCK={ruta}; export SSH_AUTH_SOCK;", flush=True)
+    if os.name == "nt":
+        print(f'$env:SSH_AUTH_SOCK = "{ruta}"', flush=True)
+    else:
+        print(f"SSH_AUTH_SOCK={ruta}; export SSH_AUTH_SOCK;", flush=True)
     print(f"Agente SSH de Ragnar con {len(claves)} claves del Vault en {ruta}.", file=sys.stderr, flush=True)
     try:
         servidor.serve_forever()
@@ -260,10 +268,6 @@ def _ssh_agent(args) -> int:
         pass
     finally:
         servidor.server_close()
-        try:
-            ruta.unlink()
-        except OSError:
-            pass
     return 0
 
 

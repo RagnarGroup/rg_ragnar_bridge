@@ -1,8 +1,8 @@
 """Agente SSH con las claves del Vault de Ragnar: sirve el protocolo de ssh-agent
-(listar identidades y firmar) en un socket Unix. Las claves publicas vienen de la
-API; cada firma la hace el servidor de Ragnar despues de que el usuario la aprueba
-en la app, asi la clave privada nunca llega a esta maquina. Al pedir una firma
-informa el proceso que la pide (por ejemplo `git push` -> `ssh`), leido de /proc.
+(listar identidades y firmar) en un socket Unix o, en Windows, en un named pipe.
+Las claves publicas vienen de la API; cada firma la hace el servidor de Ragnar
+despues de que el usuario la aprueba en la app, asi la clave privada nunca llega a
+esta maquina. Informa el proceso que pide la firma (por ejemplo `git push` -> `ssh`).
 """
 
 import base64
@@ -47,7 +47,12 @@ def _leer_string(datos: bytes, i: int) -> Tuple[bytes, int]:
     return datos[i + 4:fin], fin
 
 
-def ruta_por_defecto() -> Path:
+PIPE_POR_DEFECTO = r"\\.\pipe\ragnar-ssh-agent"
+
+
+def ruta_por_defecto():
+    if os.name == "nt":
+        return PIPE_POR_DEFECTO
     runtime = os.environ.get("XDG_RUNTIME_DIR")
     if runtime and os.path.isdir(runtime):
         return Path(runtime) / "ragnar-ssh-agent.sock"
@@ -146,6 +151,13 @@ def _ppid(pid: int) -> Optional[int]:
     return ppid_de_status(Path(f"/proc/{pid}/status").read_text(encoding="utf-8", errors="replace"))
 
 
+def _es_cliente_ssh(linea: str) -> bool:
+    programa = os.path.basename(linea.split()[0].replace("\\", "/")).lower()
+    if programa.endswith(".exe"):
+        programa = programa[:-4]
+    return programa in _CLIENTES_SSH
+
+
 def describir_proceso(
     pid: int,
     leer: Callable[[int], str] = _leer_cmdline,
@@ -153,15 +165,15 @@ def describir_proceso(
 ) -> Optional[str]:
     try:
         propio = leer(pid)
-    except OSError:
+    except (OSError, KeyError):
         return None
     if not propio:
         return None
-    if os.path.basename(propio.split()[0]) in _CLIENTES_SSH:
+    if _es_cliente_ssh(propio):
         try:
             ppid = padre(pid)
             anterior = leer(ppid) if ppid and ppid > 1 else ""
-        except OSError:
+        except (OSError, KeyError):
             anterior = ""
         if anterior:
             return f"{anterior} → {propio}"[:300]
@@ -176,7 +188,24 @@ def proceso_del_cliente(conexion: socket.socket) -> Optional[str]:
     return describir_proceso(struct.unpack("3i", credencial)[0])
 
 
-def _recibir(conexion: socket.socket, cuanto: int) -> Optional[bytes]:
+def atender(recibir: Callable[[int], Optional[bytes]], enviar: Callable[[bytes], None], agente: Agente, proceso: Optional[str]) -> None:
+    while True:
+        try:
+            cabecera = recibir(4)
+            if cabecera is None:
+                return
+            largo = struct.unpack(">I", cabecera)[0]
+            if largo > TOPE_MENSAJE:
+                return
+            mensaje = recibir(largo)
+            if mensaje is None:
+                return
+            enviar(_string(agente.procesar(mensaje, proceso)))
+        except OSError:
+            return
+
+
+def _recibir_socket(conexion: socket.socket, cuanto: int) -> Optional[bytes]:
     partes = b""
     while len(partes) < cuanto:
         trozo = conexion.recv(cuanto - len(partes))
@@ -188,22 +217,13 @@ def _recibir(conexion: socket.socket, cuanto: int) -> Optional[bytes]:
 
 class _Manejador(socketserver.BaseRequestHandler):
     def handle(self) -> None:
-        proceso = proceso_del_cliente(self.request)
-        while True:
-            try:
-                cabecera = _recibir(self.request, 4)
-                if cabecera is None:
-                    return
-                largo = struct.unpack(">I", cabecera)[0]
-                if largo > TOPE_MENSAJE:
-                    return
-                mensaje = _recibir(self.request, largo)
-                if mensaje is None:
-                    return
-                respuesta = self.server.agente.procesar(mensaje, proceso)
-                self.request.sendall(_string(respuesta))
-            except OSError:
-                return
+        conexion = self.request
+        atender(
+            lambda cuanto: _recibir_socket(conexion, cuanto),
+            conexion.sendall,
+            self.server.agente,
+            proceso_del_cliente(conexion),
+        )
 
 
 def _en_uso(ruta: Path) -> bool:
@@ -217,12 +237,16 @@ def _en_uso(ruta: Path) -> bool:
         prueba.close()
 
 
-def crear_servidor(agente: Agente, ruta: Path) -> socketserver.BaseServer:
-    if os.name == "nt" or not hasattr(socketserver, "UnixStreamServer"):
-        raise ValueError("El agente SSH corre en Linux y macOS (OpenSSH de Windows usa named pipes).")
-
+def _crear_servidor_unix(agente: Agente, ruta: Path):
     class _Servidor(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
         daemon_threads = True
+
+        def server_close(self) -> None:
+            super().server_close()
+            try:
+                ruta.unlink()
+            except OSError:
+                pass
 
     ruta.parent.mkdir(parents=True, exist_ok=True)
     if ruta.exists():
@@ -239,13 +263,19 @@ def crear_servidor(agente: Agente, ruta: Path) -> socketserver.BaseServer:
     return servidor
 
 
-def servir(agente: Agente, ruta: Path) -> None:
+def crear_servidor(agente: Agente, ruta):
+    if os.name == "nt":
+        from .ssh_agente_windows import ServidorPipe
+
+        return ServidorPipe(agente, str(ruta))
+    if not hasattr(socketserver, "UnixStreamServer"):
+        raise ValueError("Esta plataforma no tiene sockets Unix.")
+    return _crear_servidor_unix(agente, Path(ruta))
+
+
+def servir(agente: Agente, ruta) -> None:
     servidor = crear_servidor(agente, ruta)
     try:
         servidor.serve_forever()
     finally:
         servidor.server_close()
-        try:
-            ruta.unlink()
-        except OSError:
-            pass
