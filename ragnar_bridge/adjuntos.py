@@ -1,4 +1,4 @@
-"""Imagenes adjuntas a un mensaje del chat de Ragnar.
+"""Archivos adjuntos a un mensaje del chat de Ragnar.
 
 Se guardan en <estado>/adjuntos/<conversacion>/ y al mensaje se le suma su ruta,
 porque los CLIs reciben el mensaje solo como texto y abren la imagen del disco."""
@@ -37,7 +37,7 @@ def guardar(estado_dir: Path, turno: Turno) -> Turno:
 
     aviso = (
         "\n\n[El usuario adjunto "
-        + ("una imagen" if len(rutas) == 1 else f"{len(rutas)} imagenes")
+        + ("un archivo" if len(rutas) == 1 else f"{len(rutas)} archivos")
         + " a este mensaje. Estan guardadas en este servidor; abrilas con tu "
         "herramienta de lectura de archivos antes de responder:\n"
         + "\n".join(f"- {r}" for r in rutas)
