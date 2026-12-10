@@ -17,6 +17,7 @@ from helpers import run
 SESION = "11111111-1111-1111-1111-111111111111"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
+PDF = b"%PDF-1.7\n" + b"\x00" * 32
 WEBP = b"RIFF\x24\x00\x00\x00WEBPVP8 " + b"\x00" * 16
 
 
@@ -35,6 +36,13 @@ def test_un_run_sin_adjuntos_queda_igual(tmp_path):
     assert not adjuntos.carpeta(tmp_path).exists()
 
 
+def test_un_pdf_se_guarda_y_se_anuncia_como_archivo(tmp_path):
+    turno = adjuntos.guardar(tmp_path, _turno(_adjunto(PDF, "application/pdf")))
+    archivo = next((adjuntos.carpeta(tmp_path) / SESION).iterdir())
+    assert archivo.suffix == ".pdf" and archivo.read_bytes() == PDF
+    assert "un archivo" in turno.prompt and str(archivo) in turno.prompt
+
+
 def test_guardar_escribe_las_imagenes_y_suma_las_rutas_al_mensaje(tmp_path):
     turno = adjuntos.guardar(
         tmp_path, _turno(_adjunto(PNG), _adjunto(JPG, "image/jpeg"), _adjunto(WEBP, "image/webp"), fallback="contexto")
@@ -46,7 +54,7 @@ def test_guardar_escribe_las_imagenes_y_suma_las_rutas_al_mensaje(tmp_path):
     assert archivos[0].read_bytes() == PNG
     assert archivos[0].stat().st_mode & 0o777 == 0o600
     for texto in (turno.prompt, turno.prompt_fallback):
-        assert "3 imagenes" in texto
+        assert "3 archivos" in texto
         assert all(str(a) in texto for a in archivos)
     assert turno.prompt.startswith("mira esto") and turno.prompt_fallback.startswith("contexto")
     assert turno.dirs_extra == (str(carpeta),)
@@ -60,7 +68,7 @@ def test_claude_recibe_acceso_a_la_carpeta_de_adjuntos(tmp_path):
 
     desde = argv.index("--add-dir")
     assert argv[desde + 1 : desde + 3] == ["/srv/repo", str(adjuntos.carpeta(tmp_path) / SESION)]
-    assert "una imagen" in argv[-1]
+    assert "un archivo" in argv[-1]
 
 
 @pytest.mark.parametrize(

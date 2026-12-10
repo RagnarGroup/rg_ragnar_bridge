@@ -18,6 +18,7 @@ FIRMAS_DE_IMAGEN = {
     "image/jpeg": ("jpg", lambda b: b.startswith(b"\xff\xd8\xff")),
     "image/webp": ("webp", lambda b: b[:4] == b"RIFF" and b[8:12] == b"WEBP"),
 }
+FIRMAS_DE_ADJUNTO = {"application/pdf": ("pdf", lambda b: b.startswith(b"%PDF-")), **FIRMAS_DE_IMAGEN}
 
 _PATRON_UUID = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
@@ -96,24 +97,24 @@ def _validar_adjuntos(crudo) -> Tuple[Tuple[str, bytes], ...]:
     if crudo is None:
         return ()
     if not isinstance(crudo, list) or len(crudo) > MAX_ADJUNTOS:
-        raise RunInvalido(f"como mucho {MAX_ADJUNTOS} imagenes por mensaje")
+        raise RunInvalido(f"como mucho {MAX_ADJUNTOS} archivos por mensaje")
     adjuntos = []
     total = 0
     for item in crudo:
         mime = item.get("mime") if isinstance(item, dict) else None
         datos = item.get("data") if isinstance(item, dict) else None
-        if mime not in FIRMAS_DE_IMAGEN or not isinstance(datos, str):
-            raise RunInvalido("adjunto invalido: solo imagenes PNG, JPEG o WebP")
+        if mime not in FIRMAS_DE_ADJUNTO or not isinstance(datos, str):
+            raise RunInvalido("adjunto invalido: solo PDF, PNG, JPEG o WebP")
         try:
             contenido = base64.b64decode(datos, validate=True)
         except (binascii.Error, ValueError):
             raise RunInvalido("adjunto invalido: no es base64")
-        extension, es_del_tipo = FIRMAS_DE_IMAGEN[mime]
+        extension, es_del_tipo = FIRMAS_DE_ADJUNTO[mime]
         if not es_del_tipo(contenido):
-            raise RunInvalido("adjunto invalido: el contenido no es la imagen que dice ser")
+            raise RunInvalido("adjunto invalido: el contenido no coincide con su tipo")
         total += len(contenido)
         if len(contenido) > MAX_BYTES_ADJUNTO or total > MAX_BYTES_ADJUNTOS:
-            raise RunInvalido("las imagenes adjuntas son demasiado pesadas")
+            raise RunInvalido("los archivos adjuntos son demasiado pesados")
         adjuntos.append((extension, contenido))
     return tuple(adjuntos)
 
