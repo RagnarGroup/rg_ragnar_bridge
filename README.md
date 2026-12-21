@@ -319,6 +319,30 @@ Los conectores de la cuenta de claude.ai llegan a los turnos, con dos detalles:
   de Claude espera `claude_espera_conectores` segundos (6 por defecto, 0 lo apaga) con un
   hook `SessionStart`, en un `--settings` propio de la conversación junto con sus permisos.
 
+### Varias cuentas de Claude (0.26.0+)
+
+Con `claude_cuentas` el bridge reparte los turnos de Claude Code entre varias cuentas,
+cada una en su propia carpeta de config (`CLAUDE_CONFIG_DIR`):
+
+- Cada turno arranca en la cuenta con **más cuota libre** (la mayor entre el uso de 5 h y el
+  semanal), sin contar las agotadas ni las que perdieron el login.
+- Si un turno se corta por **límite de uso**, esa cuenta queda agotada hasta su reinicio,
+  la sesión se copia a la siguiente (`projects/<carpeta>/<sesión>.jsonl` y su carpeta) y
+  el turno sigue ahí con `--resume`. La app no ve el error del intento cortado.
+- Si una cuenta **pierde el login** (Anthropic rechaza su token), se marca sin login, el
+  turno sigue en otra y la cuenta aparece así en la app hasta que vuelvas a entrar.
+- Si no queda ninguna libre, el turno corre en la que se libera antes y la app ve el
+  aviso de límite.
+
+El agente `claude` reporta la lista `cuentas` (etiqueta, email, login, activa,
+`agotada_hasta` y su cuota). Cada cuenta nueva se crea y se loguea con su propia carpeta:
+
+```powershell
+$env:CLAUDE_CONFIG_DIR = "$HOME\.claude-acc4"; claude   # /login con esa cuenta, después /exit
+```
+
+Con `"auto"` el bridge la detecta sola en el siguiente sondeo.
+
 ## Editar archivos de configuración desde la app
 
 El botón de **configuración** de la pestaña Agents (al lado de *Mis servidores*)
@@ -668,6 +692,7 @@ vas a ver la tarjeta **Autorizar** (paso siguiente).
 | `workdir` | `~` | dónde arranca cada turno si la conversación no eligió carpeta (desde 0.15.0 la app trae un explorador: cada conversación puede trabajar en su propia carpeta) |
 | `add_dirs` | `[]` | directorios extra accesibles (`--add-dir`) |
 | `config_dir` | `~/.claude` | (claude) carpeta de config del CLI |
+| `claude_cuentas` | — | (claude) varias cuentas: `"auto"` (todas las `~/.claude-*` con `.credentials.json`) o una lista de carpetas. Ver «Varias cuentas de Claude» |
 | `archivos_editables` | `true` | deja editar desde la app el `settings.json` y el `CLAUDE.md` de Claude y las rutas que sumes; `false` lo apaga |
 | `tickets_token` | — | (claude) tu `ragagt_...`, para las tools de tickets de Ragnar |
 | `claude_espera_conectores` | `6` | (claude) segundos que espera cada turno a que lleguen los conectores de claude.ai; 0 lo apaga |

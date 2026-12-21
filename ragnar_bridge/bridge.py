@@ -1,12 +1,9 @@
 """Conexion WebSocket con Ragnar (auth, reconexion con backoff) y atencion de sus
-frames: run, cancel, probe, bootstrap, files, dirs, stats (metricas para Recursos) y login
-(iniciar o cerrar sesion en un CLI).
-
-Cada turno corre en su propio grupo de procesos para poder matarlo entero al
-cancelar, al vencer el tope de tiempo o al perder la conexion. La cuota de los
-agentes solo se consulta cuando Ragnar la pide con probe (el /usage de la app);
-los sondeos de rutina conservan la ultima conocida. El protocolo lo define
-services/bridge_hub.py en ragnar_group_back."""
+frames: run, cancel, probe, bootstrap, files, dirs, stats y login. Cada turno corre en
+su propio grupo de procesos para matarlo entero al cancelar, al vencer el tope o al
+perder la conexion, y se repite en otra cuenta si el adaptador lo pide (Claude al tocar
+un limite). La cuota solo se consulta con probe; los sondeos de rutina conservan la
+ultima conocida."""
 
 import asyncio
 import json
@@ -448,15 +445,63 @@ class Bridge:
         try:
             turno = await asyncio.to_thread(guardar_adjuntos, self.estado_dir, turno)
             turno = await asyncio.to_thread(preparar_salidas, self.estado_dir, turno)
-            comando = adaptador.preparar(turno, self.username)
         except OSError as e:
             await self.enviar(
                 {"type": "error", "task_id": task_id, "message": f"No se pudo preparar el turno: {e}"}
             )
             return
-        traductor = adaptador.traductor(turno)
-        carpeta = turno.cwd or self.cfg.workdir_abs
 
+        bucle = asyncio.get_running_loop()
+        tope = bucle.time() + self.cfg.timeout_turno
+        intentos = max(1, len(getattr(getattr(adaptador, "cuentas", None), "dirs", ()) or ()))
+        for intento in range(intentos):
+            try:
+                comando = await asyncio.to_thread(adaptador.preparar, turno, self.username)
+            except OSError as e:
+                await self.enviar(
+                    {"type": "error", "task_id": task_id, "message": f"No se pudo preparar el turno: {e}"}
+                )
+                return
+            traductor = adaptador.traductor(turno)
+            resultado = await self._lanzar(task_id, turno, adaptador, comando, traductor, max(1.0, tope - bucle.time()))
+            if resultado is None:
+                return
+            puede_seguir = intento + 1 < intentos and task_id not in self._cancelados and bucle.time() < tope
+            siguiente = adaptador.reintento(turno, traductor) if puede_seguir else None
+            if siguiente is not None:
+                turno = siguiente
+                await self._avisar_cuentas(adaptador)
+                continue
+            codigo, stderr = resultado
+            for raw in traductor.retenidos():
+                await self.enviar({"type": "event", "task_id": task_id, "raw": raw})
+            for raw in traductor.fin(codigo, stderr):
+                await self.enviar({"type": "event", "task_id": task_id, "raw": raw})
+            if turno.dir_salida:
+                for imagen in await asyncio.to_thread(recolectar_salidas, turno.dir_salida):
+                    await self.enviar({"type": "image", "task_id": task_id, **imagen})
+            await self.enviar({"type": "done", "task_id": task_id, "exit_code": codigo, "stderr": stderr})
+            if getattr(traductor, "corte", None):
+                await self._avisar_cuentas(adaptador)
+            return
+
+    async def _avisar_cuentas(self, adaptador) -> None:
+        cuentas = adaptador.cuentas_reportadas()
+        if cuentas is None:
+            return
+        self.agentes = [
+            {**a, "cuentas": cuentas, "quota": adaptador.cuentas.cuota_de(adaptador.cuentas.activa) or a.get("quota")}
+            if isinstance(a, dict) and a.get("name") == adaptador.nombre
+            else a
+            for a in self.agentes
+        ]
+        try:
+            await self.enviar({"type": "agents", "agents": self.agentes})
+        except Exception:
+            log.debug("No se pudieron avisar las cuentas de %s.", adaptador.nombre, exc_info=True)
+
+    async def _lanzar(self, task_id: str, turno, adaptador, comando, traductor, tiempo: float):
+        carpeta = turno.cwd or self.cfg.workdir_abs
         kwargs = dict(
             cwd=carpeta,
             env=comando.env,
@@ -477,16 +522,14 @@ class Bridge:
                     "message": f"No se pudo lanzar el CLI ({' '.join(adaptador.cmd)}) en {carpeta}: {e}",
                 }
             )
-            return
+            return None
 
         self._procesos[task_id] = proceso
         try:
             if task_id in self._cancelados:
                 log.info("El turno %s ya estaba cancelado: se corta al arrancar.", task_id)
                 await self._matar_proceso(proceso)
-            await asyncio.wait_for(
-                self._seguir_proceso(task_id, proceso, traductor, turno.dir_salida), self.cfg.timeout_turno
-            )
+            return await asyncio.wait_for(self._seguir_proceso(task_id, proceso, traductor), tiempo)
         except asyncio.TimeoutError:
             log.warning("El turno %s supero el tope de %s s: se corta.", task_id, self.cfg.timeout_turno)
             await self._matar_proceso(proceso)
@@ -503,8 +546,9 @@ class Bridge:
             await self._avisar_error(task_id, f"El bridge fallo a mitad del turno ({type(e).__name__}).")
         finally:
             self._procesos.pop(task_id, None)
+        return None
 
-    async def _seguir_proceso(self, task_id: str, proceso, traductor, dir_salida: Optional[str] = None) -> None:
+    async def _seguir_proceso(self, task_id: str, proceso, traductor):
         stderr_buf = bytearray()
 
         async def leer_stderr():
@@ -544,15 +588,7 @@ class Bridge:
             await self._drenar(task_id, lector_out, "stdout")
             await self._drenar(task_id, lector_err, "stderr")
             await self._rematar_grupo(proceso)
-            stderr = bytes(stderr_buf).decode("utf-8", errors="replace")
-            for raw in traductor.fin(codigo, stderr):
-                await self.enviar({"type": "event", "task_id": task_id, "raw": raw})
-            if dir_salida:
-                for imagen in await asyncio.to_thread(recolectar_salidas, dir_salida):
-                    await self.enviar({"type": "image", "task_id": task_id, **imagen})
-            await self.enviar(
-                {"type": "done", "task_id": task_id, "exit_code": codigo, "stderr": stderr}
-            )
+            return codigo, bytes(stderr_buf).decode("utf-8", errors="replace")
         finally:
             for tarea in (lector_out, lector_err, espera):
                 tarea.cancel()
@@ -637,11 +673,11 @@ class Bridge:
             log.warning("El proceso %s no termino tras cortarlo.", proceso.pid)
 
     async def _matar(self, task_id: str) -> None:
+        if task_id in self._tareas:
+            self._cancelados.add(task_id)
         proceso = self._procesos.get(task_id)
         if proceso is not None:
             await self._matar_proceso(proceso)
-        elif task_id in self._tareas:
-            self._cancelados.add(task_id)
 
     async def _cortar_todo(self) -> None:
         for tarea in list(self._tareas.values()):
