@@ -82,7 +82,7 @@ if ($Agent) {
 } else {
     $detectados = @("claude", "agy", "codex") | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue }
     if (-not $detectados) {
-        Write-Host "No encuentro claude, agy ni codex en el PATH. Instala al menos uno y logueate corriendolo una vez:"
+        Write-Host "No encuentro claude, agy ni codex en el PATH. Instala al menos uno e inicia sesion corriendolo una vez:"
         Write-Host "  Claude Code:  irm https://claude.ai/install.ps1 | iex"
         Write-Host "  Codex:        npm install -g @openai/codex   (y despues: codex login)"
         exit 1

@@ -76,7 +76,7 @@ else
   command -v codex >/dev/null && DETECTADOS="$DETECTADOS codex"
   command -v agent >/dev/null && DETECTADOS="$DETECTADOS cursor"
   if [ -z "$DETECTADOS" ]; then
-    echo "No encuentro ni \`claude\`, ni \`agy\`, ni \`codex\`, ni \`agent\` (Cursor) en el PATH. Instala al menos uno y logueate corriendolo una vez:" >&2
+    echo "No encuentro ni \`claude\`, ni \`agy\`, ni \`codex\`, ni \`agent\` (Cursor) en el PATH. Instala al menos uno e inicia sesion corriendolo una vez:" >&2
     echo "  Claude Code:  curl -fsSL https://claude.ai/install.sh | bash" >&2
     echo "  Antigravity:  curl -fsSL https://antigravity.google/cli/install.sh | bash" >&2
     echo "  Codex:        npm install -g @openai/codex   (y despues: codex login)" >&2

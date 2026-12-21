@@ -15,10 +15,10 @@ tu VPS                                          Ragnar
 ```
 
 Un solo bridge por servidor maneja **todos** los CLIs que tengas: detecta cuáles
-están instalados y con sesión iniciada, y en la app elegís con cuál arranca cada
+están instalados y con sesión iniciada, y en la app eliges con cuál arranca cada
 conversación.
 
-## Qué necesitás
+## Qué necesitas
 
 - Un servidor Linux con `python3` (≥ 3.9, con el módulo `venv`) y salida a
   internet por HTTPS. Mejor con un **usuario sin privilegios** (no root): el
@@ -30,7 +30,7 @@ conversación.
 
 ## Paso 1 — Qué CLI vas a usar
 
-Con **uno** alcanza; con varios podés elegir en el chat con cuál arranca cada
+Con **uno** alcanza; con varios puedes elegir en el chat con cuál arranca cada
 conversación (una conversación sigue con el CLI con el que empezó).
 
 | | Claude Code | Antigravity (`agy`) | Codex |
@@ -42,33 +42,33 @@ conversación (una conversación sigue con el CLI con el que empezó).
 | Cuota real de la suscripción | sí, desde 0.11.0 (endpoint de uso de Anthropic con el token del CLI) | sí, desde agy 1.1.11 (`agy -p "/usage"`) | sí (`codex app-server`, límites de 5 h y semanal) |
 | Probado con | Claude Code 2.1.170 | agy 1.1.27, 1.2.2 y 1.2.7 | codex-cli 0.157.0 |
 
-Si no elegís ninguno en la conversación nueva, Ragnar usa el primero que
+Si no eliges ninguno en la conversación nueva, Ragnar usa el primero que
 funcione (Claude Code si está listo; si no, Antigravity; si no, Codex).
 
-## Paso 2 — Prepará el o los CLIs en tu VPS
+## Paso 2 — Prepara el o los CLIs en tu VPS
 
-Instalá **al menos uno** (o varios) y comprobá que responde **antes** de instalar el
-bridge. Si instalás el otro después, el bridge lo detecta solo en unos minutos.
+Instala **al menos uno** (o varios) y comprueba que responde **antes** de instalar el
+bridge. Si instalas el otro después, el bridge lo detecta solo en unos minutos.
 
 ### A) Claude Code
 
 ```sh
 curl -fsSL https://claude.ai/install.sh | bash     # o: npm install -g @anthropic-ai/claude-code
-claude                                              # primer arranque: te da un link, lo abrís en tu
-                                                    # navegador y pegás el código de vuelta
+claude                                              # primer arranque: te da un link, lo abres en tu
+                                                    # navegador y pegas el código de vuelta
 claude --version
-claude -p "respondé solo OK"                        # debe contestar OK
+claude -p "responde solo OK"                        # debe contestar OK
 ```
 
 ### B) Antigravity CLI
 
 ```sh
 curl -fsSL https://antigravity.google/cli/install.sh | bash
-agy                                                 # primer arranque: login por dispositivo, abrís el
-                                                    # link en tu navegador y pegás el código de vuelta
+agy                                                 # primer arranque: login por dispositivo, abres el
+                                                    # link en tu navegador y pegas el código de vuelta
 agy --version
 agy models                                          # lista los modelos disponibles
-agy "-p=respondé solo OK"                           # debe contestar OK
+agy "-p=responde solo OK"                           # debe contestar OK
 ```
 
 ### C) Codex CLI
@@ -79,7 +79,7 @@ codex login                                         # login con tu cuenta de Cha
                                                     # `codex login --device-auth`)
 codex --version
 codex login status                                  # debe decir «Logged in using …»
-codex exec "respondé solo OK"                       # debe contestar OK
+codex exec "responde solo OK"                       # debe contestar OK
 ```
 
 ### D) Cursor CLI
@@ -88,13 +88,13 @@ El comando es `agent`, no `cursor`. En el bridge el agente se llama `cursor`.
 
 ```sh
 curl -fsSL https://cursor.com/install | bash
-NO_OPEN_BROWSER=1 agent login                       # imprime un link; lo abrís en tu navegador
+NO_OPEN_BROWSER=1 agent login                       # imprime un link; lo abres en tu navegador
 agent --version
 agent status                                        # debe decir que hay sesión
-agent -p --force --trust "respondé solo OK"         # debe contestar OK
+agent -p --force --trust "responde solo OK"         # debe contestar OK
 ```
 
-Si después de instalar el comando no se encuentra, abrí una terminal nueva (el
+Si después de instalar el comando no se encuentra, abre una terminal nueva (el
 PATH se recarga al iniciar sesión).
 
 Las tools de tickets se declaran solas en `~/.cursor/mcp.json` (servidor
@@ -102,16 +102,16 @@ Las tools de tickets se declaran solas en `~/.cursor/mcp.json` (servidor
 escribe en ese archivo: viaja en el entorno de `agent` y el puente lo lee de
 ahí, porque el CLI no se lo pasa al proceso del MCP.
 
-## Paso 3 — Registrá el servidor en la app
+## Paso 3 — Registra el servidor en la app
 
-En la app de Ragnar: **Agents → Conectá tu servidor** → poné un nombre → te
+En la app de Ragnar: **Agents → Conecta tu servidor** → pon un nombre → te
 muestra el comando de instalación con tu URL y tu token (`ragbrg_...`).
-**El token se muestra una sola vez**: si lo perdés, revocás ese servidor y
-generás otro.
+**El token se muestra una sola vez**: si lo pierdes, revocas ese servidor y
+generas otro.
 
 ### ¿Personal o para todo el grupo?
 
-En **Quién lo usa** elegís:
+En **Quién lo usa** eliges:
 
 - **Todo el grupo «X»** (recomendado si varias personas usan el mismo VPS):
   se instala **un solo bridge** y todos los miembros del grupo chatean a través
@@ -123,7 +123,7 @@ En **Quién lo usa** elegís:
 Alguien de **otro grupo** no puede usar tu bridge compartido: tiene que
 instalar el suyo.
 
-Tené en cuenta en un bridge compartido:
+Ten en cuenta en un bridge compartido:
 
 - Todos los miembros ejecutan en el **mismo servidor y con la misma cuenta**
   del CLI (la cuota es una sola). Los archivos y el `settings.json` son los
@@ -151,9 +151,9 @@ Tené en cuenta en un bridge compartido:
   que puede elegir. Quien creó el bridge compartido lo usa como propio. Una
   conversación que ya vive en un bridge sigue en ese.
 
-## Paso 4 — Instalá el bridge
+## Paso 4 — Instala el bridge
 
-Pegá en tu VPS el comando que te muestra la app (con tu URL); el script te
+Pega en tu VPS el comando que te muestra la app (con tu URL); el script te
 pide el token (`ragbrg_...`) sin mostrarlo:
 
 ```sh
@@ -161,7 +161,7 @@ curl -fsSL https://raw.githubusercontent.com/RagnarGroup/rg_ragnar_bridge/main/i
   | bash -s -- --url wss://panel.ragnargroup.app/api/v1/bridge/ws
 ```
 
-Sin terminal interactiva, pasalo por la variable `RAGNAR_BRIDGE_TOKEN`. `--token
+Sin terminal interactiva, pásalo por la variable `RAGNAR_BRIDGE_TOKEN`. `--token
 ragbrg_...` sigue funcionando pero está deprecado: en los argumentos queda
 visible en `ps` y en el historial del shell.
 
@@ -220,7 +220,7 @@ pisar nada editado a mano**:
 
 Para saber qué es «no tocado», el bridge guarda el SHA-256 de lo último que
 escribió en `~/.config/ragnar-bridge/bootstrap-aplicados.json` (fuera del
-proyecto). Un conflicto se resuelve a mano: o se descarta tu cambio (borrás el
+proyecto). Un conflicto se resuelve a mano: o se descarta tu cambio (borras el
 archivo y llega la revisión en el próximo aviso) o se aplica desde la app con
 **Instalar** confirmando la sobrescritura (queda respaldo). Al bridge solo le
 llegan las **claves** de `project_paths`; las rutas no salen de tu servidor.
@@ -349,7 +349,7 @@ El botón de **configuración** de la pestaña Agents (al lado de *Mis servidore
 abre en modo edición archivos de texto de este VPS. Vienen dos rutas fijas, el
 `settings.json` de Claude Code (donde viven sus `permissions.allow`) y su
 `CLAUDE.md` global, las dos dentro de `config_dir`; el resto de las rutas las
-sumás vos desde la app y quedan en `~/.config/ragnar-bridge/archivos-editables.json`.
+sumas tú desde la app y quedan en `~/.config/ragnar-bridge/archivos-editables.json`.
 
 - Solo lo usa **quien conectó el servidor**, con su sesión de la app: ni otro
   miembro del grupo (aunque el servidor esté compartido) ni un agente.
@@ -369,7 +369,7 @@ Requiere `ragnar-bridge` **0.8.0 o posterior**. Para apagarlo en un servidor,
 **Si ya tenías un bridge en ese servidor**, volver a correr el comando (con el
 mismo token o con otro) **reemplaza la config y reinicia el servicio**: es la
 forma de actualizarlo y de cambiar de token. El servidor viejo de la app queda
-"desconectado": revocalo desde **Mis servidores**.
+"desconectado": revócalo desde **Mis servidores**.
 
 ## Ver este servidor en Recursos
 
@@ -416,7 +416,7 @@ ragnar-bridge sync --once --cli claude --project RAG --dir ~/proyectos/rg_ragnar
 
 ### Hook `SessionStart` de Claude Code
 
-Para que cada sesión arranque con la config del día, agregá un hook
+Para que cada sesión arranque con la config del día, agrega un hook
 `SessionStart` en el `settings.json` del proyecto (`.claude/settings.json`) o en
 el tuyo (`~/.claude/settings.json`). Ejemplo:
 
@@ -469,7 +469,7 @@ automático a los bridges conectados.
 
 Un **entorno** del Vault agrupa variables `NOMBRE=valor` (por ejemplo, las de
 `rg_ragnar_back prod`). Cada variable tiene su propio valor o apunta al campo
-de otro ítem (la contraseña de un login, el token de una API). Así, si cambiás
+de otro ítem (la contraseña de un login, el token de una API). Así, si cambias
 la contraseña en el Vault, todos los entornos que la usan quedan al día. Se
 crean en la app, en el Vault, con el tipo *Entorno*.
 
@@ -479,7 +479,7 @@ Desde cualquier máquina con el bridge instalado y tu token personal en
 ```sh
 ragnar-bridge exec --entorno "rg_ragnar_back prod" -- uvicorn app.main:app
 ragnar-bridge exec --entorno base --entorno 42 -- npm run dev   # el último pisa variables repetidas
-ragnar-bridge env "rg_ragnar_back prod" > .env                  # solo si de verdad necesitás el archivo
+ragnar-bridge env "rg_ragnar_back prod" > .env                  # solo si de verdad necesitas el archivo
 ```
 
 - `exec` corre el comando con las variables en su entorno, **sin escribirlas a
@@ -488,7 +488,7 @@ ragnar-bridge env "rg_ragnar_back prod" > .env                  # solo si de ver
 - El entorno se busca por **id** o por **nombre exacto** (sin distinguir
   mayúsculas). Si hay dos con el mismo nombre, se usa el id.
 - Las referencias se resuelven con **tus** permisos. Si un entorno compartido
-  apunta a un ítem que vos no ves, el comando falla y dice qué variable fue.
+  apunta a un ítem que tú no ves, el comando falla y dice qué variable fue.
 - Cada uso queda en la auditoría del Vault: el entorno y cada ítem
   referenciado registran la acción `entorno`, con el actor
   `agente:<usuario>:ragnar-bridge-exec` (o `-env`).
@@ -498,8 +498,8 @@ ragnar-bridge env "rg_ragnar_back prod" > .env                  # solo si de ver
 `ragnar-bridge ssh-agent` hace de `ssh-agent` con las claves SSH que guardaste
 en el Vault: `ssh`, `git push` y la firma de commits funcionan **sin que la
 clave privada pase por esta máquina**. El servidor de Ragnar firma cada pedido
-después de que lo **aprobás en la app**, que te avisa con una notificación.
-Podés aprobar solo esa vez o por 15 minutos para esa clave desde esa máquina.
+después de que lo **apruebas en la app**, que te avisa con una notificación.
+Puedes aprobar solo esa vez o por 15 minutos para esa clave desde esa máquina.
 Si nadie lo aprueba en 2 minutos, se vence y `ssh` falla como con una clave
 rechazada. En Linux y macOS escucha en un socket Unix; en Windows, en un named
 pipe (más abajo).
@@ -510,11 +510,11 @@ ragnar-bridge ssh-agent --socket ~/.ssh/ragnar-agent.sock &   # o como servicio,
 sleep 2                                        # que arranque antes del primer ssh
 export SSH_AUTH_SOCK=~/.ssh/ragnar-agent.sock
 ssh-add -L                                     # lista las claves del Vault
-ssh git@github.com                             # pide la firma: aprobala en la app
+ssh git@github.com                             # pide la firma: apruébala en la app
 ```
 
 Para dejarlo como servicio de usuario (`~/.config/systemd/user/ragnar-ssh-agent.service`),
-con el token en un archivo que solo vos podés leer (`chmod 600`):
+con el token en un archivo que solo tú puedes leer (`chmod 600`):
 
 ```ini
 [Unit]
@@ -555,7 +555,7 @@ $bridge = "$env:LOCALAPPDATA\ragnar-bridge\venv\Scripts\ragnar-bridge.exe"
 Start-Process -WindowStyle Hidden $bridge ssh-agent     # o en otra terminal: & $bridge ssh-agent
 Start-Sleep 2                                           # que arranque antes del primer ssh
 $env:SSH_AUTH_SOCK = "\\.\pipe\ragnar-ssh-agent"
-ssh -T git@github.com                                   # aprobá en la app
+ssh -T git@github.com                                   # aprueba en la app
 ```
 
 Una sola vez, para que quede para las terminales nuevas y para Git:
@@ -572,7 +572,7 @@ El token se toma de `RAGNAR_AGENT_TOKEN` (variable de usuario). Si el servicio
 - La app muestra qué clave, desde qué máquina y qué proceso la pide (por
   ejemplo `git push origin main → ssh git@github.com`; en Windows, el
   ejecutable y su padre: `git.exe → ssh.exe`).
-- Solo **vos** aprobás tus pedidos, con tu sesión de la app (nunca con un token
+- Solo **tú** apruebas tus pedidos, con tu sesión de la app (nunca con un token
   de agente). Si el Vault está bloqueado, la app pide antes la huella.
 - Cada firma queda en la auditoría del Vault con la acción `firma_ssh` y la
   máquina.
@@ -614,10 +614,10 @@ Con `--importar --empresa <id o slug>` pregunta uno por uno (o todo junto, con
 - un **Token de acceso** por cada token, con la ruta y la línea en las notas.
 
 Los archivos originales no se tocan. Cuando ya uses el Vault (`exec`,
-`ssh-agent`), borralos o reemplazalos vos. Necesita el token personal en
+`ssh-agent`), bórralos o reemplázalos tú. Necesita el token personal en
 `RAGNAR_AGENT_TOKEN` solo para importar.
 
-## Paso 5 — Verificá
+## Paso 5 — Verifica
 
 ```sh
 ~/.local/share/ragnar-bridge/venv/bin/ragnar-bridge doctor
@@ -628,13 +628,13 @@ journalctl --user -u ragnar-bridge -f
 `doctor` no corre ningún turno (no gasta cuota); comprueba, en orden: el config,
 cada CLI (instalado, versión y si tiene la sesión iniciada), la carpeta de trabajo
 y que Ragnar acepte tu token. Que a un CLI le falte la sesión es un aviso, no un
-error: te logueás y el bridge lo detecta solo. En la app, **Mis servidores** debe
+error: te logueas y el bridge lo detecta solo. En la app, **Mis servidores** debe
 mostrar el tuyo con un punto verde y los CLIs que encontró.
 
-## Paso 6 — Probalo
+## Paso 6 — Pruébalo
 
-En el chat de Agents escribí `respondé solo OK`. Después pedile algo que
-necesite una herramienta, por ejemplo `listá los archivos de la carpeta actual`:
+En el chat de Agents escribe `responde solo OK`. Después pídele algo que
+necesite una herramienta, por ejemplo `lista los archivos de la carpeta actual`:
 vas a ver la tarjeta **Autorizar** (paso siguiente).
 
 ### Cómo funcionan los permisos
@@ -652,13 +652,13 @@ vas a ver la tarjeta **Autorizar** (paso siguiente).
   de su `settings.json` se ignora ahí (issue #548 de antigravity-cli). La única
   forma de destrabarlo es aprobar *todas* las herramientas, así que el bridge
   no lo hace de entrada: deja que agy deniegue, te muestra la tarjeta
-  `agy:permisos` con lo que intentó hacer, y **solo si aprobás** esa
+  `agy:permisos` con lo que intentó hacer, y **solo si apruebas** esa
   conversación pasa a correr con las herramientas aprobadas (el permiso es de
   esa conversación, no de las demás). Se controla con `agy_permisos`:
 
 | `agy_permisos` | Qué pasa |
 |---|---|
-| `preguntar` (default) | Ragnar te pregunta; si aprobás, esa conversación queda aprobada |
+| `preguntar` (default) | Ragnar te pregunta; si apruebas, esa conversación queda aprobada |
 | `denegar` | Nunca se concede: el agente solo lee y conversa |
 | `auto` | Todo aprobado siempre (`--dangerously-skip-permissions`). **Solo en un servidor desechable** |
 - **Codex**: en `codex exec` no hay nadie que apruebe comandos, así que Codex no
@@ -671,7 +671,7 @@ vas a ver la tarjeta **Autorizar** (paso siguiente).
   el bridge pasa `--dangerously-bypass-approvals-and-sandbox` (sin sandbox: el
   modelo corre cualquier comando como el usuario del bridge). Hasta la 0.7.0 ese
   flag iba **siempre** y `codex_sandbox` no tenía efecto (RAG-196): si venías
-  usando Codex para editar, ahora necesitás `workspace-write`. En Linux el
+  usando Codex para editar, ahora necesitas `workspace-write`. En Linux el
   sandbox de Codex usa Landlock/seccomp; en un contenedor sin esas capacidades
   los comandos del modelo fallan con `read-only`/`workspace-write`. El bridge nunca escribe en tu
   `~/.codex/config.toml`: sandbox, modelo y las tools de tickets van como
@@ -686,7 +686,7 @@ vas a ver la tarjeta **Autorizar** (paso siguiente).
 |---|---|---|
 | `url`, `token` | — | los que muestra la app |
 | `agents` | detecta los instalados | fuerza un subconjunto: `["claude"]`, `["agy"]`, `["codex"]`, `["cursor"]` o varios |
-| `agent` | — | (0.2, un solo agente) se sigue leyendo; usá `agents` |
+| `agent` | — | (0.2, un solo agente) se sigue leyendo; usa `agents` |
 | `reprobar_cada` | `120` | cada cuántos segundos re-comprueba qué CLIs están instalados y con sesión |
 | `claude_cmd` / `agy_cmd` / `codex_cmd` / `cursor_cmd` | `["claude"]` / `["agy"]` / `["codex"]` / `["agent"]` | comando del CLI (lista, por si es un wrapper). Cursor se llama `agent` |
 | `workdir` | `~` | dónde arranca cada turno si la conversación no eligió carpeta (desde 0.15.0 la app trae un explorador: cada conversación puede trabajar en su propia carpeta) |
@@ -703,7 +703,7 @@ vas a ver la tarjeta **Autorizar** (paso siguiente).
 | `codex_model` | `gpt-5.6-terra` | (codex) modelo. Se fija en **cada** turno, aunque tu `config.toml` de Codex diga otro; `""` = no fijarlo y usar el de Codex |
 | `codex_reasoning` | `medium` | (codex) esfuerzo de razonamiento (`low`, `medium`, `high`, `xhigh`, `max`, `ultra`); `""` = no fijarlo |
 | `codex_sandbox` | `read-only` | (codex) `read-only` (lee y conversa), `workspace-write` (edita dentro de `workdir` y de `add_dirs`) o `danger-full-access` (sin sandbox ni aprobaciones, `--dangerously-bypass-approvals-and-sandbox`: **solo en un servidor desechable**). Siempre con `approval_policy="never"` |
-| `codex_home` | `~/.codex` | (codex) carpeta de Codex con tu sesión iniciada; solo se exporta `CODEX_HOME` si la cambiás |
+| `codex_home` | `~/.codex` | (codex) carpeta de Codex con tu sesión iniciada; solo se exporta `CODEX_HOME` si la cambias |
 | `max_turnos` | `4` | conversaciones simultáneas |
 | `timeout_turno` | `7200` | tope de un turno en segundos, para cualquier agente: pasado esto el bridge corta el CLI (y sus hijos) y Ragnar ve el turno como fallido |
 
@@ -715,14 +715,14 @@ No hay nada que configurar: si el servidor tiene varios con sesión iniciada, el
 chat de la app muestra un selector (**Claude Code | Antigravity | Codex**) al empezar una
 conversación. Si uno deja de funcionar (te deslogueaste, lo desinstalaste), el
 bridge lo avisa en un par de minutos y la app lo marca «sin sesión»; el otro sigue andando.
-Después de loguearte, tocá **Volver a comprobar** en la app y se actualiza al instante.
+Después de loguearte, toca **Volver a comprobar** en la app y se actualiza al instante.
 
 Una conversación que ya empezó sigue con su CLI (su sesión vive ahí). Si ese CLI
-no está disponible, la app te lo dice y podés empezar una conversación nueva con
+no está disponible, la app te lo dice y puedes empezar una conversación nueva con
 el otro.
 
-Solo si querés **dos bridges separados** en el mismo servidor (por ejemplo con
-dos cuentas o dos carpetas de trabajo): creá otro servidor en la app y corré el
+Solo si quieres **dos bridges separados** en el mismo servidor (por ejemplo con
+dos cuentas o dos carpetas de trabajo): crea otro servidor en la app y corre el
 instalador con `--name otro` y el token del segundo.
 
 ## Qué hace y qué no hace
@@ -737,34 +737,34 @@ instalador con `--name otro` y el token del segundo.
   herramientas, estos últimos recortados). Lo que **no** ve es tu sesión de
   Claude, de Google o de OpenAI.
 - Un token filtrado equivale a ejecutar comandos en tu servidor con los permisos
-  del usuario del bridge: revocalo desde **Mis servidores** (corta el socket en
-  el acto) y usá un usuario sin privilegios.
+  del usuario del bridge: revócalo desde **Mis servidores** (corta el socket en
+  el acto) y usa un usuario sin privilegios.
 
 ## Solución de problemas
 
 | Síntoma | Causa probable | Qué hacer |
 |---|---|---|
 | La app dice *«Tu servidor no está conectado»* | el servicio está caído o no sale a internet | `systemctl --user status ragnar-bridge`; `ragnar-bridge doctor` |
-| `doctor`: *«Credencial inválida o revocada»* | token mal copiado o servidor revocado | generá otro servidor en la app y reinstalá |
-| `doctor`: *«Protocolo … no soportado»* | Ragnar es más nuevo que tu bridge | actualizá (más abajo) |
-| `doctor`: *«no encuentro `claude`/`agy`»* | el servicio no ve tu PATH | reinstalá desde una terminal donde el comando funcione, o poné la ruta absoluta en `claude_cmd`/`agy_cmd`/`codex_cmd`/`cursor_cmd` |
+| `doctor`: *«Credencial inválida o revocada»* | token mal copiado o servidor revocado | genera otro servidor en la app y reinstala |
+| `doctor`: *«Protocolo … no soportado»* | Ragnar es más nuevo que tu bridge | actualiza (más abajo) |
+| `doctor`: *«no encuentro `claude`/`agy`»* | el servicio no ve tu PATH | reinstala desde una terminal donde el comando funcione, o pon la ruta absoluta en `claude_cmd`/`agy_cmd`/`codex_cmd`/`cursor_cmd` |
 | El servicio se apaga al cerrar SSH | falta *linger* | como root: `loginctl enable-linger <usuario>` |
-| Instalé con otro token y la app sigue *«Esperando que tu servidor se conecte»* | con el instalador de la 0.2 el servicio ya corría y no se reiniciaba: seguía con la config vieja | volvé a correr el comando de la app (la 0.3 reinicia el servicio), o `systemctl --user restart ragnar-bridge` |
+| Instalé con otro token y la app sigue *«Esperando que tu servidor se conecte»* | con el instalador de la 0.2 el servicio ya corría y no se reiniciaba: seguía con la config vieja | vuelve a correr el comando de la app (la 0.3 reinicia el servicio), o `systemctl --user restart ragnar-bridge` |
 | La app no ofrece Antigravity (o Claude) | ese CLI no está instalado, o le falta la sesión | `ragnar-bridge doctor` dice cuál; se corrige logueándose y el bridge lo detecta solo |
-| El servicio no reintenta y sale con 78 | Ragnar rechazó el token | es a propósito: generá un token nuevo |
-| (agy) el agente dice que no pudo ejecutar un comando | agy denegó la herramienta | aprobá la tarjeta en la app, o `agy_permisos` |
-| (agy) un turno largo se corta a los 30 min | `agy_timeout` | subilo en el config (`"2h"`) |
-| (codex) el agente dice que no pudo escribir o ejecutar algo | el sandbox es `read-only` | subí `codex_sandbox` a `workspace-write` en el config y reiniciá |
+| El servicio no reintenta y sale con 78 | Ragnar rechazó el token | es a propósito: genera un token nuevo |
+| (agy) el agente dice que no pudo ejecutar un comando | agy denegó la herramienta | aprueba la tarjeta en la app, o `agy_permisos` |
+| (agy) un turno largo se corta a los 30 min | `agy_timeout` | súbelo en el config (`"2h"`) |
+| (codex) el agente dice que no pudo escribir o ejecutar algo | el sandbox es `read-only` | sube `codex_sandbox` a `workspace-write` en el config y reinicia |
 | (codex) `doctor` dice *«SIN sesión»* | Codex no tiene login en el usuario del bridge | `codex login` (o `codex login --device-auth`) con ese usuario; el bridge lo detecta solo |
-| El agente dice que no tiene las tools de tickets | bridge anterior a la 0.3.3 (usaba una URL del MCP que Ragnar rechaza) | actualizá (arriba) y abrí una conversación nueva |
-| (claude) *«No conversation found»* / *«Session ID already in use»* | el bridge ya lo evita (comprueba la sesión y limpia el lock) | si aparece igual, abrí un issue con el log |
+| El agente dice que no tiene las tools de tickets | bridge anterior a la 0.3.3 (usaba una URL del MCP que Ragnar rechaza) | actualiza (arriba) y abre una conversación nueva |
+| (claude) *«No conversation found»* / *«Session ID already in use»* | el bridge ya lo evita (comprueba la sesión y limpia el lock) | si aparece igual, abre un issue con el log |
 
 ## Actualizar
 
 Cuando Ragnar o el chat te pida «actualizar el bridge» (o `doctor` diga que el protocolo no es soportado), en el VPS donde corre:
 
 ```sh
-# 1. Ver qué versión tenés
+# 1. Ver qué versión tienes
 ~/.local/share/ragnar-bridge/venv/bin/ragnar-bridge --version
 
 # 2. Actualizar (--force-reinstall para que traiga el código nuevo aunque la versión no haya cambiado)
@@ -775,9 +775,9 @@ systemctl --user restart ragnar-bridge
 ~/.local/share/ragnar-bridge/venv/bin/ragnar-bridge doctor
 ```
 
-Tu configuración (`~/.config/ragnar-bridge/config.json`, con el token del servidor) no se toca. Reiniciar corta una conversación que esté corriendo en ese momento: hacelo cuando nadie esté usando el chat.
+Tu configuración (`~/.config/ragnar-bridge/config.json`, con el token del servidor) no se toca. Reiniciar corta una conversación que esté corriendo en ese momento: hazlo cuando nadie esté usando el chat.
 
-Si preferís, volver a correr el comando de instalación que muestra la app (Paso 4) también actualiza y reinicia.
+Si prefieres, volver a correr el comando de instalación que muestra la app (Paso 4) también actualiza y reinicia.
 
 Versiones que importan: **0.3.2** manda a cada turno el token de tickets de quien escribe; **0.3.3** arregla la URL del MCP de tickets (sin ella el agente decía que no tenía las tools de tickets); **0.5.0** suma Codex CLI; **0.5.1** fija su modelo (`gpt-5.6-terra`) y razonamiento (`medium`) en cada turno; **0.6.0** informa a Ragnar la cuota de Antigravity y de Codex (la app la muestra en *Mis servidores* y en `/usage`); **0.7.0** suma Hermes Agent; **0.8.0** deja editar archivos de configuración desde la app; **0.9.0** recibe imágenes adjuntas en el chat; **0.10.0** suma el protocolo 2, la sincronización automática de agentes (`sync --once`, `publicar`) y los arreglos de la auditoría (permisos por conversación, procesos huérfanos, tope por turno). **0.11.0** informa la cuota real de Claude Code; **0.11.1** renueva su token vencido a través del CLI y respeta los 429; **0.12.0** consulta la cuota solo cuando la app la pide (`/usage`, frame `probe`): los sondeos de rutina (al conectar y cada 120 s) reportan versión y sesión y conservan la última cuota conocida. **0.12.1** sella cada cuota consultada con `quota_at` para que la app sepa cuándo llegó la nueva. **0.13.0** devuelve al chat las imágenes que genera el agente (carpeta de salidas por turno, frame `image`) y le da a Antigravity acceso a la carpeta de adjuntos. **0.14.0** deja conectar Claude Code, Codex y Antigravity desde la app (frames `login` y `login_state`). **0.14.1** espera a los conectores de claude.ai al arrancar cada turno de Claude (`claude_espera_conectores`). **0.14.2** acepta autorizar desde la app comandos con ruta absoluta, `~/` o `./` (por ejemplo el Chromium de Playwright); los intérpretes con comodín siguen rechazados. **0.15.0** deja elegir la carpeta de trabajo de cada conversación (frame `dirs`, `run.cwd`). **0.16.0** suma Cursor CLI (`agent`). **0.17.0** deja desconectar Claude Code, Codex y Cursor desde la app (`login {op: logout}`, campo `desconectable` del sondeo). **0.18.0** informa las métricas del servidor para que aparezca en Recursos de la app (frame `stats`, solo Linux). **0.19.0** deja desconectar Antigravity desde la app (borra su token, como `/logout`; solo Linux). **0.20.0** quita Hermes Agent: una config vieja que lo nombre en `agents` o `agent` arranca igual con los demás CLIs, y `hermes_cmd` se ignora. **0.21.0** suma `env` y `exec` para usar los entornos del Vault en la terminal. **0.22.0** le da a Cursor las tools de tickets de Ragnar en cada turno, con el mismo puente stdio que Antigravity y Codex. **0.23.0** suma `ssh-agent` con las claves SSH del Vault (socket Unix, o named pipe en Windows), con aprobación de cada firma en la app; **0.23.1** abre el socket o pipe antes de consultar las claves, así el primer `ssh` no lo encuentra cerrado. **0.24.0** suma `secretos`, que busca secretos en texto plano (`.env`, claves SSH y tokens) y los pasa al Vault; **0.24.1** deja de guardar el token de tickets en `mcp-config-<sesión>.json` (Claude lo recibe por el entorno) y borra los archivos viejos; **0.25.0** recibe PDF adjuntos en el chat junto con las imágenes.
 
@@ -788,7 +788,7 @@ systemctl --user disable --now ragnar-bridge
 rm -rf ~/.local/share/ragnar-bridge ~/.config/ragnar-bridge ~/.config/systemd/user/ragnar-bridge*.service
 ```
 
-Y revocá el servidor desde **Mis servidores** en la app.
+Y revoca el servidor desde **Mis servidores** en la app.
 
 ## Windows
 
@@ -814,7 +814,7 @@ El instalador no cubre macOS. Se instala a mano:
 python -m venv venv && venv/bin/pip install git+https://github.com/RagnarGroup/rg_ragnar_bridge   # Windows: venv\Scripts\pip
 ragnar-bridge init --agent claude --url wss://...    # o --agent agy; pide el token (o RAGNAR_BRIDGE_TOKEN, o stdin)
 ragnar-bridge doctor
-ragnar-bridge run            # dejalo corriendo (launchd en macOS, Tareas programadas o NSSM en Windows)
+ragnar-bridge run            # déjalo corriendo (launchd en macOS, Tareas programadas o NSSM en Windows)
 ```
 
 ## Desarrollo

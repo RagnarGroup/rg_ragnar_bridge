@@ -84,7 +84,7 @@ def cargar(ruta: Optional[Path] = None) -> Config:
         crudo = json.loads(ruta.read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise ConfigError(
-            f"No existe {ruta}. Creala con `ragnar-bridge init --url ...` (te pide el token)."
+            f"No existe {ruta}. Créala con `ragnar-bridge init --url ...` (te pide el token)."
         )
     except json.JSONDecodeError as e:
         raise ConfigError(f"{ruta} no es JSON valido: {e}")

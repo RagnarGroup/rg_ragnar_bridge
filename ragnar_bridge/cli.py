@@ -41,7 +41,7 @@ def _leer_token(args) -> str:
     if args.token:
         print(
             f"AVISO: --token esta deprecado (queda visible en `ps` y en el historial). "
-            f"Pasalo por la variable {VARIABLE_TOKEN} o por stdin.",
+            f"Pásalo por la variable {VARIABLE_TOKEN} o por stdin.",
             file=sys.stderr,
         )
         return args.token.strip()
@@ -57,7 +57,7 @@ def _init(args) -> int:
     token = _leer_token(args)
     if not token:
         print(
-            f"Falta el token: pasalo por la variable {VARIABLE_TOKEN} o por stdin "
+            f"Falta el token: pásalo por la variable {VARIABLE_TOKEN} o por stdin "
             "(la app lo muestra una sola vez al crear el servidor).",
             file=sys.stderr,
         )
@@ -73,8 +73,8 @@ def _init(args) -> int:
         binario = args.cli or shutil.which(_BINARIO.get(args.agent, args.agent))
         if not binario:
             print(
-                f"No encuentro `{args.agent}` en el PATH. Instalalo ({_INSTALAR[args.agent]}) y "
-                f"logueate una vez (corre `{args.agent}`), o pasame la ruta con --cli.",
+                f"No encuentro `{args.agent}` en el PATH. Instálalo ({_INSTALAR[args.agent]}) y "
+                f"loguéate una vez (corre `{args.agent}`), o pásame la ruta con --cli.",
                 file=sys.stderr,
             )
             return 2
@@ -91,7 +91,7 @@ def _init(args) -> int:
         if not encontrados:
             print(
                 "No encuentro ni `claude`, ni `agy`, ni `codex`, ni `agent` (Cursor) en el PATH. "
-                "Instalá al menos uno y logueate una vez:\n  Claude Code:  " + _INSTALAR["claude"] + "\n  Antigravity:  "
+                "Instala al menos uno y loguéate una vez:\n  Claude Code:  " + _INSTALAR["claude"] + "\n  Antigravity:  "
                 + _INSTALAR["agy"] + "\n  Codex:        " + _INSTALAR["codex"] + "\n  Cursor:       "
                 + _INSTALAR["cursor"],
                 file=sys.stderr,
@@ -127,7 +127,7 @@ def _doctor(args) -> int:
             print(f"  [--] {nombre}: no esta instalado ({_INSTALAR[nombre]})")
             continue
         sesion = adaptador.sesion_iniciada()
-        estado = {True: "sesion iniciada", False: "SIN sesion: corre `%s` y logueate" % _LOGIN[nombre], None: "sesion sin comprobar"}[sesion]
+        estado = {True: "sesion iniciada", False: "SIN sesion: corre `%s` y loguéate" % _LOGIN[nombre], None: "sesion sin comprobar"}[sesion]
         print(f"  [{'ok' if sesion is not False else '!!'}] {nombre}: {adaptador.version()} -- {estado}")
         usables += 1
     paso(usables > 0, "hay al menos un agente instalado" if usables else "no hay ningun agente instalado (claude, agy, codex o cursor)")
@@ -165,7 +165,7 @@ def _run(args) -> int:
 def _sync(args) -> int:
     if not args.once:
         print(
-            "Por ahora `sync` corre una sola vez: pasá --once. En un servidor, el "
+            "Por ahora `sync` corre una sola vez: pasa --once. En un servidor, el "
             "bridge (`ragnar-bridge run`) ya recibe los cambios solo.",
             file=sys.stderr,
         )
@@ -283,7 +283,7 @@ def _empresa_del_vault(cliente: ClienteRagnar, referencia: str) -> int:
         if buscada in (str(empresa["id"]), empresa["slug"].lower(), empresa["nombre"].lower()):
             return empresa["id"]
     disponibles = ", ".join(e["slug"] for e in empresas) or "ninguna"
-    raise ErrorApi(f"No hay una empresa del Vault «{referencia}» que puedas ver (tenés: {disponibles}).")
+    raise ErrorApi(f"No hay una empresa del Vault «{referencia}» que puedas ver (tienes: {disponibles}).")
 
 
 def _secretos(args) -> int:
@@ -300,7 +300,7 @@ def _secretos(args) -> int:
     print(f"{len(hallazgos)} hallazgos en {revisados} archivos revisados.")
     if revisados >= secretos.TOPE_ARCHIVOS:
         print(
-            f"Se llegó al tope de {secretos.TOPE_ARCHIVOS} archivos: pasá carpetas más chicas para revisar el resto.",
+            f"Se llegó al tope de {secretos.TOPE_ARCHIVOS} archivos: pasa carpetas más chicas para revisar el resto.",
             file=sys.stderr,
         )
     if not hallazgos:
@@ -312,7 +312,7 @@ def _secretos(args) -> int:
         print("ragnar-bridge secretos: --importar necesita --empresa (id o slug).", file=sys.stderr)
         return 2
     if not args.si and not sys.stdin.isatty():
-        print("ragnar-bridge secretos: sin terminal para preguntar; usá --si para importar todo.", file=sys.stderr)
+        print("ragnar-bridge secretos: sin terminal para preguntar; usa --si para importar todo.", file=sys.stderr)
         return 2
     try:
         cliente = ClienteRagnar(url_api(args.api), token_del_entorno(), "ragnar-bridge-secretos")
