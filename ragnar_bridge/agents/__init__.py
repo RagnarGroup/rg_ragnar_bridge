@@ -52,5 +52,9 @@ def sondear(adaptadores: Dict[str, Adaptador], con_cuota: bool = False) -> List[
         }
         if con_cuota:
             info["quota"] = adaptador.cuota(info["cli_version"]) if info["login"] is not False else None
+        reportar = getattr(adaptador, "cuentas_reportadas", None)
+        cuentas = reportar() if reportar else None
+        if cuentas is not None:
+            info["cuentas"] = cuentas
         encontrados.append(info)
     return encontrados

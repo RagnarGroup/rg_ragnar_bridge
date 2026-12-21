@@ -5,7 +5,7 @@ import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Union
 
 
 AGENTES = ("claude", "agy", "codex", "cursor")
@@ -49,6 +49,7 @@ class Config:
     add_dirs: List[str] = field(default_factory=list)
     archivos_editables: bool = True
     config_dir: str = "~/.claude"
+    claude_cuentas: Optional[Union[str, List[str]]] = None
     tickets_token: Optional[str] = None
     claude_espera_conectores: float = 6.0
     reprobar_cada: int = 120
@@ -121,6 +122,11 @@ def cargar(ruta: Optional[Path] = None) -> Config:
         or not 0 <= cfg.claude_espera_conectores <= 60
     ):
         raise ConfigError("'claude_espera_conectores' tiene que ser un numero de segundos entre 0 y 60.")
+    cuentas = cfg.claude_cuentas
+    if cuentas is not None and cuentas != "auto" and (
+        not isinstance(cuentas, list) or not all(isinstance(d, str) and d for d in cuentas)
+    ):
+        raise ConfigError("'claude_cuentas' tiene que ser \"auto\" o una lista de carpetas de Claude Code.")
     if not isinstance(cfg.archivos_editables, bool):
         raise ConfigError("'archivos_editables' tiene que ser true o false.")
     for nombre in cfg.agentes_pedidos():

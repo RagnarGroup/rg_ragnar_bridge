@@ -4,7 +4,9 @@ Guiones segun el prompt: SLEEP se cuelga; FAIL sale con codigo 3 y stderr;
 HIJO deja un hijo vivo en su grupo (PID en $FAKE_CLAUDE_PID_FILE), HIJO_STDOUT
 ademas le hereda stdout/stderr y HIJO_TERCO ignora SIGTERM; GRANDE emite una
 linea de ~300 KB antes del `result`; IMAGEN deja en la carpeta de salidas un PNG, un
-falso PNG y un .txt."""
+falso PNG y un .txt. Con varias cuentas: si en CLAUDE_CONFIG_DIR hay un archivo
+`agotada` corta por limite de uso, si hay `sin-login` corta por login vencido, y con
+FAKE_CLAUDE_TRANSCRIPT=1 anota cada turno en el transcript de la sesion."""
 
 import json
 import os
@@ -24,7 +26,22 @@ if argv == ["auth", "status"]:
 
 prompt = argv[-1]
 
-print(json.dumps({"type": "system", "subtype": "init", "argv": argv}), flush=True)
+print(json.dumps({"type": "system", "subtype": "init", "argv": argv, "config_dir": os.environ.get("CLAUDE_CONFIG_DIR")}), flush=True)
+
+cuenta = os.environ.get("CLAUDE_CONFIG_DIR")
+if cuenta and os.environ.get("FAKE_CLAUDE_TRANSCRIPT") == "1":
+    sesion = argv[argv.index("--resume" if "--resume" in argv else "--session-id") + 1]
+    carpeta = os.path.join(cuenta, "projects", re.sub(r"[^a-zA-Z0-9]", "-", os.getcwd()))
+    os.makedirs(carpeta, exist_ok=True)
+    with open(os.path.join(carpeta, sesion + ".jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps({"cuenta": os.path.basename(cuenta), "prompt": prompt}) + "\n")
+for marca, error in (("agotada", "rate_limit"), ("sin-login", "authentication_failed")):
+    if cuenta and os.path.exists(os.path.join(cuenta, marca)):
+        info = {"status": "rejected", "resetsAt": 4102444800, "rateLimitType": "five_hour"}
+        print(json.dumps({"type": "rate_limit_event", "rate_limit_info": info}), flush=True)
+        print(json.dumps({"type": "assistant", "error": error, "message": {"content": [{"type": "text", "text": "You've hit your 5-hour limit"}]}}), flush=True)
+        print(json.dumps({"type": "result", "is_error": True, "result": "You've hit your 5-hour limit"}), flush=True)
+        sys.exit(1)
 if "HIJO" in prompt:
     hereda = "HIJO_STDOUT" in prompt or "HIJO_TERCO" in prompt
     codigo = "import time; time.sleep(30)"

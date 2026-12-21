@@ -2,7 +2,8 @@
 como iniciar sesion desde la app (`RecetaLogin`) y como cerrarla (`receta_logout`), y
 `Traductor` convierte su salida
 al stream-json de Claude Code (`stream_event`/`assistant`/`user`/`result`), el unico
-formato que Ragnar entiende."""
+formato que Ragnar entiende. Un adaptador puede pedir que un turno cortado se repita
+(`reintento`), y el traductor guarda lo que no mando para soltarlo si no se repite."""
 
 import re
 import shutil
@@ -61,6 +62,9 @@ class Traductor:
     def fin(self, codigo: Optional[int], stderr: str) -> List[dict]:
         return []
 
+    def retenidos(self) -> List[dict]:
+        return []
+
 
 class Adaptador:
     nombre = ""
@@ -91,6 +95,9 @@ class Adaptador:
     def cuota(self, version: str) -> Optional[dict]:
         return None
 
+    def cuentas_reportadas(self) -> Optional[List[dict]]:
+        return None
+
     def receta_login(self) -> Optional[RecetaLogin]:
         return None
 
@@ -102,3 +109,6 @@ class Adaptador:
 
     def traductor(self, turno: Turno) -> Traductor:
         return Traductor()
+
+    def reintento(self, turno: Turno, traductor: Traductor) -> Optional[Turno]:
+        return None
