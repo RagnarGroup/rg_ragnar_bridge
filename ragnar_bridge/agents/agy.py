@@ -1,15 +1,11 @@
 """Adaptador de Antigravity CLI (`agy`). Su logout borra el archivo del token, como `/logout`.
 
-* `TraductorAgy` convierte su stream-json (`init`/`step_update`/`result`) al de Claude.
-* agy asigna el id de conversacion: se guarda session_id -> conversation_id en
-  `agy-estado.json` y los turnos siguientes usan `--conversation`.
-* Sin `--append-system-prompt`: las instrucciones van antepuestas al primer prompt.
-* Su config MCP es global y no expande variables: `ragnar-tickets` se registra una
-  vez como servidor stdio (`mcp_proxy`) y el token de cada turno viaja en el entorno
-  del agy, que el modelo puede leer desde un shell (es el token efimero del turno).
-* En headless una herramienta que pide permiso se deniega sola y `permissions.allow`
-  se ignora: el turno se relanza con `--dangerously-skip-permissions` solo si el
-  humano aprueba en Ragnar (marcador [[PERMISO]]), segun `Config.agy_permisos`."""
+* `TraductorAgy` pasa su stream-json (`init`/`step_update`/`result`) al de Claude.
+* agy asigna el id de conversacion: session_id -> conversation_id en `agy-estado.json`,
+  y los turnos siguientes van con `--conversation`. Las instrucciones van antepuestas al prompt.
+* MCP global sin variables: `ragnar-tickets` es un stdio (`mcp_proxy`) con el token efimero del turno
+  en el entorno. En headless lo que pide permiso se deniega: el turno se relanza con
+  `--dangerously-skip-permissions` solo si el humano aprueba ([[PERMISO]], `Config.agy_permisos`)."""
 
 import json
 import logging

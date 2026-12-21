@@ -1,10 +1,7 @@
 """Doble de Cursor CLI (`agent`) para las pruebas.
 
-Guiones segun el prompt (el argumento despues de `--`):
-  TOOL -> tool_call de lectura y un delta de texto;
-  FAILED -> result con is_error;
-  CRASH -> codigo 3 sin result;
-  SLEEP -> se cuelga.
+Guiones segun el prompt (el argumento despues de `--`): TOOL -> tool_call de lectura y un delta de
+texto; FAILED -> result con is_error; CRASH -> codigo 3 sin result; SLEEP -> se cuelga.
 `status --format json` responde loggedIn, salvo FAKE_CURSOR_LOGGED_OUT=1.
 """
 

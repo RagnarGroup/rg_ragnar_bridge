@@ -1,15 +1,11 @@
 """Adaptador de Codex CLI (`codex`).
 
-* Un turno es `codex exec --json` (o `exec resume <thread>`); `TraductorCodex`
-  convierte su JSONL (`thread.started`/`item.*`/`turn.completed`) al de Claude.
-* Codex asigna el `thread_id`: se guarda session_id -> thread_id en
-  `codex-estado.json` y se reanuda mientras el hilo exista en disco.
-* Sin `--append-system-prompt`: las instrucciones van antepuestas al primer prompt.
-* Nunca escribe el `config.toml`: sandbox, modelo y MCP de tickets van por `-c`.
-* El token de tickets viaja en el entorno (no en argv), llega a `mcp_proxy` por
-  `env_vars` y se excluye del entorno de las herramientas de shell del modelo.
-* `exec` no tiene quien apruebe (`approval_policy="never"`): el sandbox por defecto
-  es `read-only` y el bypass solo va con `codex_sandbox="danger-full-access"`."""
+* Un turno es `codex exec --json` (o `exec resume <thread>`); `TraductorCodex` pasa su JSONL
+  (`thread.started`/`item.*`/`turn.completed`) al de Claude. El `thread_id` se guarda en
+  `codex-estado.json` y se reanuda mientras exista. Las instrucciones van antepuestas al prompt.
+* Nunca escribe el `config.toml`: sandbox, modelo y MCP de tickets van por `-c`. El token viaja en
+  el entorno, llega a `mcp_proxy` por `env_vars` y no llega a los shells del modelo.
+* Sin quien apruebe (`approval_policy="never"`): sandbox `read-only`, bypass solo con `danger-full-access`."""
 
 import json
 import logging

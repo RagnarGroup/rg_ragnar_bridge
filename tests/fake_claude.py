@@ -1,12 +1,11 @@
 """Doble del CLI de Claude para las pruebas: emite su argv y un `result` en stream-json.
 
-Guiones segun el prompt: SLEEP se cuelga; FAIL sale con codigo 3 y stderr;
-HIJO deja un hijo vivo en su grupo (PID en $FAKE_CLAUDE_PID_FILE), HIJO_STDOUT
-ademas le hereda stdout/stderr y HIJO_TERCO ignora SIGTERM; GRANDE emite una
-linea de ~300 KB antes del `result`; IMAGEN deja en la carpeta de salidas un PNG, un
-falso PNG y un .txt. Con varias cuentas: si en CLAUDE_CONFIG_DIR hay un archivo
-`agotada` corta por limite de uso, si hay `sin-login` corta por login vencido, y con
-FAKE_CLAUDE_TRANSCRIPT=1 anota cada turno en el transcript de la sesion."""
+Guiones segun el prompt: SLEEP se cuelga; FAIL sale con codigo 3 y stderr; HIJO deja un hijo vivo
+en su grupo (PID en $FAKE_CLAUDE_PID_FILE), HIJO_STDOUT ademas le hereda stdout/stderr y HIJO_TERCO
+ignora SIGTERM; GRANDE emite una linea de ~300 KB antes del `result`; IMAGEN deja un PNG, un falso
+PNG y un .txt en la carpeta de salidas. Con varias cuentas: un archivo `agotada` o `sin-login` en
+CLAUDE_CONFIG_DIR corta por limite de uso o por login vencido; FAKE_CLAUDE_TRANSCRIPT=1 anota cada
+turno en el transcript de la sesion."""
 
 import json
 import os
