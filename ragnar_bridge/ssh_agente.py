@@ -131,7 +131,7 @@ class Agente:
             },
         )
         if respuesta["estado"] == "pendiente":
-            log.info("Firma con «%s» pedida: aprobala en la app de Ragnar.", nombre)
+            log.info("Firma con «%s» pedida: apruébala en la app de Ragnar.", nombre)
         inicio = self._reloj()
         while respuesta["estado"] in ("pendiente", "aprobada") and self._reloj() - inicio < ESPERA_APROBACION:
             self._dormir(PAUSA_SONDEO)

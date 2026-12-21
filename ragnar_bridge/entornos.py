@@ -24,7 +24,7 @@ def buscar_entorno(cliente: ClienteRagnar, referencia: str) -> int:
         raise ErrorApi(f"No hay un entorno del Vault llamado «{referencia}» que puedas ver.")
     if len(exactos) > 1:
         ids = ", ".join(f"{c['id']} (empresa {c['empresa_id']})" for c in exactos)
-        raise ErrorApi(f"Hay varios entornos llamados «{referencia}»: {ids}. Usá el id.")
+        raise ErrorApi(f"Hay varios entornos llamados «{referencia}»: {ids}. Usa el id.")
     return exactos[0]["id"]
 
 

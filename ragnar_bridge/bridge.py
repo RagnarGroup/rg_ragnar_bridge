@@ -386,7 +386,7 @@ class Bridge:
         if conflictos and not overwrite:
             return {
                 "ok": False,
-                "error": "Hay archivos existentes. Revisá la vista previa y confirmá sobrescritura.",
+                "error": "Hay archivos existentes. Revisa la vista previa y confirma sobrescritura.",
                 "files": resultados,
             }
 
