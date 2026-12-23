@@ -5,6 +5,7 @@ al stream-json de Claude Code (`stream_event`/`assistant`/`user`/`result`), el u
 formato que Ragnar entiende. Un adaptador puede pedir que un turno cortado se repita
 (`reintento`), y el traductor guarda lo que no mando para soltarlo si no se repite."""
 
+import logging
 import re
 import shutil
 import subprocess
@@ -15,6 +16,8 @@ from typing import Dict, List, Optional, Pattern, Tuple
 
 from ..config import Config
 from ..protocolo import Turno
+
+log = logging.getLogger("ragnar_bridge")
 
 
 @dataclass
@@ -72,6 +75,7 @@ class Adaptador:
     def __init__(self, cfg: Config, estado_dir: Path):
         self.cfg = cfg
         self.estado_dir = estado_dir
+        self._ultima_version: Optional[str] = None
 
     @property
     def cmd(self) -> List[str]:
@@ -82,9 +86,15 @@ class Adaptador:
             salida = subprocess.run(
                 [*self.cmd, "--version"], capture_output=True, text=True, timeout=20
             )
-            return (salida.stdout or salida.stderr).strip()[:80] or "desconocida"
-        except (OSError, subprocess.SubprocessError):
-            return "no encontrado"
+            version = (salida.stdout or salida.stderr).strip()[:80]
+            motivo = "no contesto nada"
+        except (OSError, subprocess.SubprocessError) as error:
+            version, motivo = "", f"{type(error).__name__}: {error}"
+        if version:
+            self._ultima_version = version
+            return version
+        log.warning("No se pudo leer la version de %s (%s).", self.nombre, motivo)
+        return self._ultima_version or "no encontrado"
 
     def encontrado(self) -> bool:
         return shutil.which(self.cmd[0]) is not None
