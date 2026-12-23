@@ -110,6 +110,7 @@ def _leer_bienvenida(crudo) -> dict:
     return mensaje
 
 
+MEDIR_CADA = 30 * 60
 MODOS_BOOTSTRAP = ("preview", "apply", "auto")
 
 
@@ -231,6 +232,7 @@ class Bridge:
         while True:
             await asyncio.sleep(self.cfg.reprobar_cada)
             try:
+                await self._medir_consumo()
                 nuevos = self._con_cuotas_previas(await asyncio.to_thread(sondear, self.adaptadores, False))
                 if nuevos != self.agentes:
                     self.agentes = nuevos
@@ -240,6 +242,13 @@ class Bridge:
                 raise
             except Exception:
                 log.exception("No se pudieron re-sondear los agentes.")
+
+    async def _medir_consumo(self) -> None:
+        for nombre, adaptador in self.adaptadores.items():
+            medida = await asyncio.to_thread(adaptador.medir_consumo, MEDIR_CADA)
+            if medida:
+                self._cuotas = {**self._cuotas, nombre: medida}
+                memoria.guardar(self._ruta_cuotas, self._cuotas)
 
     def _con_cuotas_previas(self, agentes: list) -> list:
         return [{**a, **self._cuotas.get(a.get("name"), {})} for a in agentes]

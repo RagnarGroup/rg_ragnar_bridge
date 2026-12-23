@@ -2,7 +2,7 @@
 concede permisos por conversacion, declara el MCP de tickets (el token de cada turno
 va en el entorno de `claude`), espera a que lleguen los conectores de claude.ai y lee
 la cuota de cada cuenta (sin consultar a Anthropic mas de una vez cada 30 s ni
-durante un 429). Con varias cuentas, cada turno corre en la de mas cuota libre y, si
+durante un 429; la medicion periodica no renueva tokens vencidos). Con varias cuentas, cada turno corre en la de mas cuota libre y, si
 se corta por limite de uso o por login vencido, sigue en otra con --resume."""
 
 import json
@@ -192,6 +192,7 @@ class ClaudeAdaptador(Adaptador):
             modulo_cuentas.resolver(cfg.claude_cuentas, cfg.config_dir), estado_dir / "cuentas-claude.json"
         )
         self._cuenta_de_sesion: dict = {}
+        self._intento_de_medir: dict = {}
 
     @property
     def cmd(self) -> List[str]:
@@ -239,6 +240,30 @@ class ClaudeAdaptador(Adaptador):
             self._cuota_de(config_dir)
         return self.cuentas.cuota_de(self.cuentas.activa or self.cuentas.mejor())
 
+    def medir_consumo(self, cada: float) -> Optional[dict]:
+        ahora = time.time()
+        hubo_medicion = False
+        for config_dir in self.cuentas.dirs:
+            antes = self.cuentas.medida_en(config_dir)
+            ultima = max(antes or 0.0, self._intento_de_medir.get(config_dir, 0.0))
+            if ahora - ultima < cada or not self.cuentas.con_login(config_dir):
+                continue
+            if self._token_vencido(self._credenciales(config_dir), ahora):
+                continue
+            self._intento_de_medir[config_dir] = ahora
+            self._cuota_de(config_dir)
+            hubo_medicion = hubo_medicion or self.cuentas.medida_en(config_dir) != antes
+        if not hubo_medicion:
+            return None
+        principal = self.cuentas.activa or self.cuentas.mejor()
+        cuota = self.cuentas.cuota_de(principal)
+        return {"quota": cuota, "quota_at": modulo_cuentas.instante(self.cuentas.medida_en(principal))} if cuota else None
+
+    @staticmethod
+    def _token_vencido(credenciales: Optional[dict], ahora: float) -> bool:
+        vence = (credenciales or {}).get("expiresAt")
+        return isinstance(vence, (int, float)) and vence / 1000 < ahora + _MARGEN_VENCIMIENTO
+
     def cuentas_reportadas(self) -> Optional[List[dict]]:
         return self.cuentas.resumen() if self.cuentas.varias else None
 
@@ -253,8 +278,7 @@ class ClaudeAdaptador(Adaptador):
         credenciales = self._credenciales(config_dir)
         if credenciales is None:
             return estado["ultima"]
-        vence = credenciales.get("expiresAt")
-        if isinstance(vence, (int, float)) and vence / 1000 < ahora + _MARGEN_VENCIMIENTO:
+        if self._token_vencido(credenciales, ahora):
             self._renovar_token(config_dir)
             credenciales = self._credenciales(config_dir) or credenciales
         token = credenciales.get("accessToken")

@@ -105,7 +105,7 @@ def libre(cuota: Optional[dict]) -> int:
     return max(0, 100 - int(max(usados)))
 
 
-def _instante(epoch: Optional[float]) -> Optional[str]:
+def instante(epoch: Optional[float]) -> Optional[str]:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch)) if epoch else None
 
 
@@ -207,6 +207,9 @@ class Cuentas:
     def cuota_de(self, config_dir: Optional[str]) -> Optional[dict]:
         return self._cuotas.get(config_dir) if config_dir else None
 
+    def medida_en(self, config_dir: str) -> Optional[float]:
+        return self._cuotas_at.get(config_dir)
+
     def email_de(self, config_dir: str) -> Optional[str]:
         return self._emails.get(config_dir)
 
@@ -254,9 +257,9 @@ class Cuentas:
                     "email": self._emails.get(d),
                     "login": self.con_login(d),
                     "activa": d == self.activa,
-                    "agotada_hasta": _instante(hasta),
+                    "agotada_hasta": instante(hasta),
                     "quota": self._cuotas.get(d),
-                    "quota_at": _instante(self._cuotas_at.get(d)),
+                    "quota_at": instante(self._cuotas_at.get(d)),
                 }
             )
         return salida

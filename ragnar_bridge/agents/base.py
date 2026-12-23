@@ -105,6 +105,9 @@ class Adaptador:
     def cuota(self, version: str) -> Optional[dict]:
         return None
 
+    def medir_consumo(self, cada: float) -> Optional[dict]:
+        return None
+
     def cuentas_reportadas(self) -> Optional[List[dict]]:
         return None
 
