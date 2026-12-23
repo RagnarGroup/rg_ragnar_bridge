@@ -251,8 +251,14 @@ async def _hasta_done_con_avisos(ragnar, tid):
             return eventos, msg, avisos
 
 
+async def _esperar_sondeo_inicial(ragnar):
+    while (await asyncio.wait_for(ragnar.recibidos.get(), 15)).get("type") != "agents":
+        pass
+
+
 async def test_al_tocar_el_limite_el_turno_sigue_en_otra_cuenta(dos_cuentas, ragnar):
     acc2, acc3 = dos_cuentas
+    await _esperar_sondeo_inicial(ragnar)
     tid = str(uuid.uuid4())
     await ragnar.enviar(_run(tid, prompt="hola", fallback="hola con contexto"))
     eventos, fin, avisos = await _hasta_done_con_avisos(ragnar, tid)
