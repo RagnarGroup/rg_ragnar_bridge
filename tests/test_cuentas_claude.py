@@ -99,10 +99,26 @@ def test_el_resumen_dice_cual_esta_activa_y_hasta_cuando_esta_agotada():
     cuentas.anotar_email("/h/.claude-acc3", "b@x.com")
     cuentas.elegir()
     resumen = cuentas.resumen()
-    assert [c["etiqueta"] for c in resumen] == ["acc2", "acc3"]
+    assert [c["etiqueta"] for c in resumen] == ["acc2", "b"]
     assert resumen[0]["agotada_hasta"] == "2100-01-01T00:00:00Z"
     assert resumen[0]["quota"] == _cuota(100)
     assert resumen[1]["activa"] is True and resumen[1]["email"] == "b@x.com"
+
+
+def test_cada_cuenta_se_llama_como_su_correo():
+    cuentas = Cuentas(["/h/.claude", "/h/.claude-acc3", "/h/.claude-acc4"])
+    cuentas.anotar_email("/h/.claude", "desarrollo@x.com")
+    cuentas.anotar_email("/h/.claude-acc3", "edurand@x.com")
+    assert [c["etiqueta"] for c in cuentas.resumen()] == ["desarrollo", "edurand", "acc4"]
+
+
+def test_si_dos_cuentas_se_llamarian_igual_queda_el_nombre_de_la_carpeta():
+    cuentas = Cuentas(["/h/.claude-acc2", "/h/.claude-acc3", "/h/.claude-ana"])
+    cuentas.anotar_email("/h/.claude-acc2", "gus@x.com")
+    cuentas.anotar_email("/h/.claude-acc3", "gus@y.com")
+    assert [c["etiqueta"] for c in cuentas.resumen()] == ["acc2", "acc3", "ana"]
+    cuentas.anotar_email("/h/.claude-acc3", "ana@y.com")
+    assert [c["etiqueta"] for c in cuentas.resumen()] == ["gus", "acc3", "ana"]
 
 
 def test_traer_sesion_copia_la_version_mas_nueva_y_su_carpeta(tmp_path):

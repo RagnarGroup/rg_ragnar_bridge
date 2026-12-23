@@ -8,6 +8,7 @@ import re
 import shutil
 import threading
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional
 
@@ -236,14 +237,20 @@ class Cuentas:
         self.activa = self.mejor(ahora)
         return self.activa
 
+    def nombres(self) -> Dict[str, str]:
+        por_correo = {d: (self._emails.get(d) or "").split("@")[0] or etiqueta(d) for d in self.dirs}
+        ocupados = Counter(por_correo.values()) + Counter(etiqueta(d) for d in self.dirs if por_correo[d] != etiqueta(d))
+        return {d: n if ocupados[n] == 1 else etiqueta(d) for d, n in por_correo.items()}
+
     def resumen(self, ahora: Optional[float] = None) -> List[dict]:
         ahora = time.time() if ahora is None else ahora
+        nombres = self.nombres()
         salida = []
         for d in self.dirs:
             hasta = self.agotada_hasta(d, ahora)
             salida.append(
                 {
-                    "etiqueta": etiqueta(d),
+                    "etiqueta": nombres[d],
                     "email": self._emails.get(d),
                     "login": self.con_login(d),
                     "activa": d == self.activa,
