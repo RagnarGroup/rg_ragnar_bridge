@@ -16,6 +16,7 @@ from ragnar_bridge.agents.claude import PROMPT_CONTINUAR, ClaudeAdaptador, Tradu
 from ragnar_bridge.bridge import ejecutar
 from ragnar_bridge.config import Config, ConfigError, cargar
 from ragnar_bridge.cuentas import Cuentas
+from ragnar_bridge.protocolo import RunInvalido, validar_run
 from helpers import FAKE, TOKEN, run as _run
 
 
@@ -90,6 +91,33 @@ def test_una_agotada_vuelve_al_pasar_su_reinicio():
     cuentas.marcar_agotada("a", 1000.0, ahora=500.0)
     assert cuentas.disponibles(ahora=900.0) == []
     assert cuentas.disponibles(ahora=1001.0) == ["a"]
+
+
+def test_la_cuenta_pedida_gana_aunque_tenga_menos_cuota_libre():
+    cuentas = Cuentas(["/h/.claude-acc2", "/h/.claude-acc3"])
+    cuentas.anotar_cuota("/h/.claude-acc2", _cuota(90))
+    cuentas.anotar_cuota("/h/.claude-acc3", _cuota(0))
+    cuentas.anotar_email("/h/.claude-acc2", "ana@x.com")
+    for pedida in ("ana@x.com", "ana", "acc2"):
+        assert cuentas.elegir(pedida=pedida) == "/h/.claude-acc2"
+    assert cuentas.elegir() == "/h/.claude-acc3"
+
+
+def test_si_la_cuenta_pedida_no_sirve_elige_la_de_mas_cuota():
+    cuentas = Cuentas(["/h/.claude-acc2", "/h/.claude-acc3"])
+    cuentas.marcar_agotada("/h/.claude-acc2", time.time() + 3600)
+    assert cuentas.elegir(pedida="acc2") == "/h/.claude-acc3"
+    assert cuentas.elegir(pedida="no-existe") == "/h/.claude-acc3"
+
+
+def test_el_run_valida_la_cuenta():
+    tid = str(uuid.uuid4())
+    assert validar_run(_run(tid)).cuenta is None
+    assert validar_run(_run(tid, cuenta="")).cuenta is None
+    assert validar_run(_run(tid, cuenta="ana@x.com")).cuenta == "ana@x.com"
+    for mala in (7, "x" * 121):
+        with pytest.raises(RunInvalido):
+            validar_run(_run(tid, cuenta=mala))
 
 
 def test_el_resumen_dice_cual_esta_activa_y_hasta_cuando_esta_agotada():
@@ -255,6 +283,32 @@ async def test_el_turno_siguiente_arranca_directo_en_la_cuenta_libre(dos_cuentas
         await ragnar.enviar(_run(tid))
         eventos, _ = await ragnar.hasta_done(tid)
     assert [e["config_dir"] for e in eventos if e["type"] == "system"] == [str(acc3)]
+
+
+async def test_el_turno_corre_en_la_cuenta_pedida(tmp_path, ragnar):
+    cfg, dirs = _cfg_cuentas(tmp_path, ragnar, [".claude-acc2", ".claude-acc3"])
+    tarea = asyncio.create_task(ejecutar(cfg, tmp_path))
+    try:
+        await asyncio.wait_for(ragnar.conectado.wait(), 10)
+        usadas = []
+        for pedida in ("acc3", "acc2"):
+            tid = str(uuid.uuid4())
+            await ragnar.enviar(_run(tid, cuenta=pedida))
+            eventos, _ = await ragnar.hasta_done(tid)
+            usadas += [e["config_dir"] for e in eventos if e["type"] == "system"]
+    finally:
+        tarea.cancel()
+        await asyncio.gather(tarea, return_exceptions=True)
+    assert usadas == [str(dirs[1]), str(dirs[0])]
+
+
+async def test_si_la_cuenta_pedida_toca_el_limite_el_turno_sigue_en_otra(dos_cuentas, ragnar):
+    acc2, acc3 = dos_cuentas
+    tid = str(uuid.uuid4())
+    await ragnar.enviar(_run(tid, cuenta="acc2"))
+    eventos, fin = await ragnar.hasta_done(tid)
+    assert [e["config_dir"] for e in eventos if e["type"] == "system"] == [str(acc2), str(acc3)]
+    assert fin["exit_code"] == 0
 
 
 async def test_si_todas_tocan_el_limite_la_app_ve_el_error(tmp_path, ragnar, monkeypatch):

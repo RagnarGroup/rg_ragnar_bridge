@@ -2,8 +2,9 @@
 concede permisos por conversacion, declara el MCP de tickets (el token de cada turno
 va en el entorno de `claude`), espera a que lleguen los conectores de claude.ai y lee
 la cuota de cada cuenta (sin consultar a Anthropic mas de una vez cada 30 s ni
-durante un 429; la medicion periodica no renueva tokens vencidos). Con varias cuentas, cada turno corre en la de mas cuota libre y, si
-se corta por limite de uso o por login vencido, sigue en otra con --resume."""
+durante un 429; la medicion periodica no renueva tokens vencidos). Con varias cuentas,
+cada turno corre en la pedida o en la de mas cuota libre y, si se corta por limite de
+uso o por login vencido, sigue en otra con --resume."""
 
 import json
 import logging
@@ -360,7 +361,9 @@ class ClaudeAdaptador(Adaptador):
             return elegida
         for config_dir in self.cuentas.dirs:
             self._cuota_de(config_dir)
-        elegida = self.cuentas.elegir()
+        elegida = self.cuentas.elegir(pedida=turno.cuenta)
+        if turno.cuenta and self.cuentas.buscar(turno.cuenta) != elegida:
+            log.warning("La cuenta pedida no esta disponible: el turno corre en %s.", modulo_cuentas.etiqueta(elegida))
         carpeta = turno.cwd or self.cfg.workdir_abs
         try:
             if modulo_cuentas.traer_sesion(self.cuentas.dirs, elegida, carpeta, turno.session_id):
