@@ -1,0 +1,45 @@
+# CI del bridge: la suite completa en Linux y Windows. El repo es público, así que
+# corre en runners de GitHub: en uno propio, el PR de un fork ejecutaría código en el VPS.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pruebas:
+    name: ${{ matrix.sistema }} (Python ${{ matrix.python }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sistema: ubuntu-latest
+            python: "3.9"
+          - sistema: ubuntu-latest
+            python: "3.12"
+          - sistema: windows-latest
+            python: "3.12"
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Dependencias
+        run: python -m pip install --disable-pip-version-check -e ".[dev]"
+
+      - name: Pruebas
+        run: python -m pytest

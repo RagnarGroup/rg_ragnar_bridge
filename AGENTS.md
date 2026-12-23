@@ -6,6 +6,8 @@ Guía para agentes que trabajan en este repo. El uso y la instalación están en
 
 `pytest` (con el extra `dev`) es el gate del repo: corre las guardias de abajo junto con el resto de las pruebas.
 
+El CI (`.github/workflows/ci.yml`) la corre en cada PR y en cada push a `main`, en Linux (Python 3.9 y 3.12) y Windows; se mergea en verde. Este repo es público: sus jobs usan runners de GitHub y nunca `self-hosted`, porque el PR de un fork ejecutaría código en el VPS.
+
 ## Flujos de la app (diagramas)
 
 Los flujos de Ragnar viven en Mermaid en la parte «6. Flujos» del libro `ragnar-group` (documentación viva), uno por sección, con la línea **Código:** de las rutas `repo:ruta` que cubren.
