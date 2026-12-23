@@ -2,6 +2,7 @@
 escritura con respaldo y control de cambios, y el frame `files` del bridge."""
 
 import json
+import os
 
 import pytest
 
@@ -17,6 +18,7 @@ def entorno(tmp_path, monkeypatch):
     estado = home / ".config" / "ragnar-bridge"
     estado.mkdir(parents=True)
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
     monkeypatch.setenv("RAGNAR_BRIDGE_CONFIG", str(estado / "config.json"))
     (estado / "config.json").write_text('{"token": "ragbrg_secreto"}')
     cfg = Config(url="ws://localhost", token="t", config_dir=str(home / ".claude"))
@@ -61,7 +63,14 @@ def test_las_rutas_fijas_no_se_quitan(entorno):
 
 @pytest.mark.parametrize(
     "ruta",
-    ["~/.config/ragnar-bridge/config.json", "~/.ssh/id_ed25519", "~/.claude/.credentials.json", "/proc/self/environ"],
+    [
+        "~/.config/ragnar-bridge/config.json",
+        "~/.ssh/id_ed25519",
+        "~/.claude/.credentials.json",
+        pytest.param(
+            "/proc/self/environ", marks=pytest.mark.skipif(os.name != "posix", reason="/proc es de Linux")
+        ),
+    ],
 )
 def test_no_se_agregan_archivos_con_credenciales(entorno, ruta):
     archivos, home = entorno
@@ -107,7 +116,8 @@ def test_escribir_guarda_respalda_y_conserva_los_permisos(entorno):
     guardado = archivos.escribir(str(settings), nuevo, leido["sha256"])
 
     assert settings.read_text() == nuevo
-    assert settings.stat().st_mode & 0o777 == 0o640
+    if os.name == "posix":
+        assert settings.stat().st_mode & 0o777 == 0o640
     assert guardado["sha256"] == archivos.leer(str(settings))["sha256"]
     respaldos = list((home / ".config" / "ragnar-bridge" / "respaldos-archivos").rglob("settings.json"))
     assert len(respaldos) == 1 and json.loads(respaldos[0].read_text()) == {"permissions": {"allow": []}}

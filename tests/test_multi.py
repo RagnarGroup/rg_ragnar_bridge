@@ -20,6 +20,7 @@ def _cfg(tmp_path, ragnar, **kw) -> Config:
         claude_cmd=[sys.executable, FAKE],
         agy_cmd=[sys.executable, FAKE_AGY],
         codex_cmd=["/no/existe/codex"],
+        cursor_cmd=["/no/existe/agent"],
         agy_dir=str(tmp_path / "agy"),
         config_dir=str(tmp_path / "claude"),
         workdir=str(tmp_path / "work"),

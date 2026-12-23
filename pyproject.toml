@@ -11,7 +11,7 @@ requires-python = ">=3.9"
 dependencies = ["websockets>=13.0"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "pytest-asyncio>=0.24"]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.24", "pytest-xdist>=3.6"]
 
 [project.scripts]
 ragnar-bridge = "ragnar_bridge.cli:main"
@@ -22,3 +22,4 @@ packages = ["ragnar_bridge", "ragnar_bridge.agents"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+addopts = "-n auto --maxprocesses=8"
