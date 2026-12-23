@@ -188,7 +188,9 @@ class ClaudeAdaptador(Adaptador):
 
     def __init__(self, cfg: Config, estado_dir: Path):
         super().__init__(cfg, estado_dir)
-        self.cuentas = Cuentas(modulo_cuentas.resolver(cfg.claude_cuentas, cfg.config_dir))
+        self.cuentas = Cuentas(
+            modulo_cuentas.resolver(cfg.claude_cuentas, cfg.config_dir), estado_dir / "cuentas-claude.json"
+        )
         self._cuenta_de_sesion: dict = {}
 
     @property
@@ -241,7 +243,9 @@ class ClaudeAdaptador(Adaptador):
         return self.cuentas.resumen() if self.cuentas.varias else None
 
     def _cuota_de(self, config_dir: str) -> Optional[dict]:
-        estado = _estado_cuota.setdefault(config_dir, {"ultima": None, "proxima": 0.0})
+        estado = _estado_cuota.setdefault(
+            config_dir, {"ultima": self.cuentas.cuota_de(config_dir), "proxima": self.cuentas.espera_de(config_dir)}
+        )
         ahora = time.time()
         if ahora < estado["proxima"]:
             return estado["ultima"]
@@ -276,6 +280,7 @@ class ClaudeAdaptador(Adaptador):
         except urllib.error.HTTPError as error:
             if error.code == 429:
                 estado["proxima"] = ahora + _espera_429(error)
+                self.cuentas.anotar_espera(config_dir, estado["proxima"])
                 log.info("Anthropic limito la consulta de cuota de Claude Code; se reintenta mas tarde.")
             elif error.code == 401:
                 self.cuentas.anotar_rechazo(config_dir, True)

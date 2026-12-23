@@ -3,7 +3,7 @@ frames: run, cancel, probe, bootstrap, files, dirs, stats y login. Cada turno co
 su propio grupo de procesos para matarlo entero al cancelar, al vencer el tope o al
 perder la conexion, y se repite en otra cuenta si el adaptador lo pide (Claude al tocar
 un limite). La cuota solo se consulta con probe; los sondeos de rutina conservan la
-ultima conocida."""
+ultima conocida, que queda en disco para el proximo arranque."""
 
 import asyncio
 import json
@@ -21,7 +21,7 @@ from typing import AsyncIterator, Dict, Optional, Union
 from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
-from . import PROTOCOLO, __version__, metricas
+from . import PROTOCOLO, __version__, memoria, metricas
 from .adjuntos import guardar as guardar_adjuntos
 from .salidas import preparar as preparar_salidas, recolectar as recolectar_salidas
 from .agents import crear_adaptadores, sondear
@@ -121,6 +121,14 @@ def validar_cli_y_modo(cli, mode) -> None:
         raise ManifiestoInvalido("CLI o modo de bootstrap inválido.")
 
 
+def _cuotas_validas(guardado: dict) -> dict:
+    return {
+        nombre: {"quota": datos["quota"], "quota_at": datos.get("quota_at")}
+        for nombre, datos in guardado.items()
+        if isinstance(datos, dict) and isinstance(datos.get("quota"), dict)
+    }
+
+
 class ErrorFatal(Exception):
     pass
 
@@ -132,6 +140,8 @@ class Bridge:
         self.adaptadores = crear_adaptadores(cfg, self.estado_dir)
         self.archivos = ArchivosEditables(cfg, self.estado_dir)
         self.agentes: list = []
+        self._ruta_cuotas = self.estado_dir / "cuotas-agentes.json"
+        self._cuotas = _cuotas_validas(memoria.leer(self._ruta_cuotas))
         self._ws = None
         self._tareas_aux: set = set()
         self._envio = asyncio.Lock()
@@ -211,6 +221,7 @@ class Bridge:
             if con_cuota:
                 ahora = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                 nuevos = [{**a, "quota_at": ahora} for a in nuevos]
+                self._recordar_cuotas(nuevos)
             self.agentes = nuevos if con_cuota else self._con_cuotas_previas(nuevos)
             await self.enviar({"type": "agents", "agents": self.agentes})
         except Exception:
@@ -231,13 +242,11 @@ class Bridge:
                 log.exception("No se pudieron re-sondear los agentes.")
 
     def _con_cuotas_previas(self, agentes: list) -> list:
-        previas = {a.get("name"): a for a in self.agentes if isinstance(a, dict) and a.get("quota") is not None}
-        return [
-            {**a, "quota": previas[a["name"]]["quota"], "quota_at": previas[a["name"]].get("quota_at")}
-            if a.get("name") in previas
-            else a
-            for a in agentes
-        ]
+        return [{**a, **self._cuotas.get(a.get("name"), {})} for a in agentes]
+
+    def _recordar_cuotas(self, agentes: list) -> None:
+        self._cuotas = _cuotas_validas({a["name"]: a for a in agentes})
+        memoria.guardar(self._ruta_cuotas, self._cuotas)
 
     async def _atender(self, mensaje: dict) -> None:
         tipo = mensaje.get("type")
@@ -489,12 +498,15 @@ class Bridge:
         cuentas = adaptador.cuentas_reportadas()
         if cuentas is None:
             return
+        activa = next((c for c in cuentas if c["activa"] and c["quota"] is not None), None)
+        cuota = {"quota": activa["quota"], "quota_at": activa["quota_at"]} if activa else {}
         self.agentes = [
-            {**a, "cuentas": cuentas, "quota": adaptador.cuentas.cuota_de(adaptador.cuentas.activa) or a.get("quota")}
+            {**a, "cuentas": cuentas, **cuota}
             if isinstance(a, dict) and a.get("name") == adaptador.nombre
             else a
             for a in self.agentes
         ]
+        self._recordar_cuotas(self.agentes)
         try:
             await self.enviar({"type": "agents", "agents": self.agentes})
         except Exception:
