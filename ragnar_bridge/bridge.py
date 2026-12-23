@@ -480,6 +480,8 @@ class Bridge:
                     {"type": "error", "task_id": task_id, "message": f"No se pudo preparar el turno: {e}"}
                 )
                 return
+            if intento:
+                await self._avisar_cuentas(adaptador)
             traductor = adaptador.traductor(turno)
             resultado = await self._lanzar(task_id, turno, adaptador, comando, traductor, max(1.0, tope - bucle.time()))
             if resultado is None:
@@ -488,7 +490,6 @@ class Bridge:
             siguiente = adaptador.reintento(turno, traductor) if puede_seguir else None
             if siguiente is not None:
                 turno = siguiente
-                await self._avisar_cuentas(adaptador)
                 continue
             codigo, stderr = resultado
             for raw in traductor.retenidos():
