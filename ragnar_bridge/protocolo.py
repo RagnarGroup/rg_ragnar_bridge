@@ -13,6 +13,7 @@ from .carpetas import ErrorCarpeta, normalizar as normalizar_carpeta
 MAX_ADJUNTOS = 4
 MAX_BYTES_ADJUNTO = 4 * 1024 * 1024
 MAX_BYTES_ADJUNTOS = 8 * 1024 * 1024
+MAX_LARGO_CUENTA = 120
 FIRMAS_DE_IMAGEN = {
     "image/png": ("png", lambda b: b.startswith(b"\x89PNG\r\n\x1a\n")),
     "image/jpeg": ("jpg", lambda b: b.startswith(b"\xff\xd8\xff")),
@@ -46,6 +47,7 @@ class Turno:
     imagenes_salida: bool = False
     dir_salida: Optional[str] = None
     cwd: Optional[str] = None
+    cuenta: Optional[str] = None
 
 
 def _validar_cwd(crudo) -> Optional[str]:
@@ -79,6 +81,9 @@ def validar_run(run: dict) -> Turno:
     tickets_token = run.get("tickets_token")
     if tickets_token is not None and (not isinstance(tickets_token, str) or len(tickets_token) > 256):
         raise RunInvalido("tickets_token invalido")
+    cuenta = run.get("cuenta")
+    if cuenta is not None and (not isinstance(cuenta, str) or len(cuenta) > MAX_LARGO_CUENTA):
+        raise RunInvalido("cuenta invalida")
     return Turno(
         session_id,
         prompt,
@@ -90,6 +95,7 @@ def validar_run(run: dict) -> Turno:
         _validar_adjuntos(run.get("attachments")),
         imagenes_salida=run.get("images_out") is True,
         cwd=_validar_cwd(run.get("cwd")),
+        cuenta=cuenta or None,
     )
 
 

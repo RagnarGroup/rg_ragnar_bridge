@@ -1,5 +1,5 @@
 """Cuentas de Claude Code del bridge: cada una es un CLAUDE_CONFIG_DIR con su propio
-login. Elige la de mas cuota libre, recuerda en disco la ultima cuota y cuales estan
+login. Elige la pedida si esta disponible o la de mas cuota libre, recuerda en disco la ultima cuota y cuales estan
 agotadas hasta su reinicio, y cuales perdieron el login, y copia el transcript de una
 sesion a la cuenta que la va a continuar."""
 
@@ -236,8 +236,19 @@ class Cuentas:
         con_login = [d for d in self.dirs if self.con_login(d)] or self.dirs
         return min(con_login, key=lambda d: self._agotada_hasta.get(d, 0.0))
 
-    def elegir(self, ahora: Optional[float] = None) -> str:
-        self.activa = self.mejor(ahora)
+    def buscar(self, pedida: Optional[str]) -> Optional[str]:
+        if not pedida:
+            return None
+        nombres = self.nombres()
+        for nombre_de in (self._emails.get, nombres.get, etiqueta):
+            for d in self.dirs:
+                if nombre_de(d) == pedida:
+                    return d
+        return None
+
+    def elegir(self, ahora: Optional[float] = None, pedida: Optional[str] = None) -> str:
+        preferida = self.buscar(pedida)
+        self.activa = preferida if preferida in self.disponibles(ahora) else self.mejor(ahora)
         return self.activa
 
     def nombres(self) -> Dict[str, str]:
