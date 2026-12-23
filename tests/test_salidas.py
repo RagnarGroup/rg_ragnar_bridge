@@ -46,19 +46,21 @@ def test_con_images_out_hay_carpeta_por_turno_avisada_en_el_mensaje(tmp_path):
         assert f"en esta carpeta: {turno.dir_salida} ." in texto
     assert turno.prompt.startswith("hace un logo") and turno.prompt_fallback.startswith("contexto")
     assert turno.dirs_extra == (turno.dir_salida,)
-    assert salidas.carpeta(tmp_path).stat().st_mode & 0o777 == 0o700
+    if os.name == "posix":
+        assert salidas.carpeta(tmp_path).stat().st_mode & 0o777 == 0o700
 
 
 def test_claude_y_agy_reciben_acceso_a_la_carpeta(tmp_path):
-    cfg = Config(url="ws://x", token="t", config_dir=str(tmp_path / "claude"), add_dirs=["/srv/repo"])
+    repo = str(tmp_path / "repo")
+    cfg = Config(url="ws://x", token="t", config_dir=str(tmp_path / "claude"), add_dirs=[repo])
     turno = salidas.preparar(tmp_path, _turno(images_out=True))
 
     argv = construir_comando(cfg, turno, None).argv
-    assert argv[argv.index("--add-dir") + 1 : argv.index("--add-dir") + 3] == ["/srv/repo", turno.dir_salida]
+    assert argv[argv.index("--add-dir") + 1 : argv.index("--add-dir") + 3] == [repo, turno.dir_salida]
 
     argv_agy = AgyAdaptador(cfg, tmp_path).preparar(turno, "gus").argv
     dirs = [argv_agy[i + 1] for i, a in enumerate(argv_agy) if a == "--add-dir"]
-    assert dirs == ["/srv/repo", turno.dir_salida]
+    assert dirs == [repo, turno.dir_salida]
 
 
 def test_recolectar_valida_firma_tamano_tope_y_symlinks(tmp_path):
