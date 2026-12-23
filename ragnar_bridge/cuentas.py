@@ -1,7 +1,7 @@
 """Cuentas de Claude Code del bridge: cada una es un CLAUDE_CONFIG_DIR con su propio
-login. Elige la de mas cuota libre, recuerda cuales estan agotadas hasta su reinicio
-y cuales perdieron el login, y copia el transcript de una sesion a la cuenta que la
-va a continuar."""
+login. Elige la de mas cuota libre, recuerda en disco la ultima cuota y cuales estan
+agotadas hasta su reinicio, y cuales perdieron el login, y copia el transcript de una
+sesion a la cuenta que la va a continuar."""
 
 import os
 import re
@@ -10,6 +10,8 @@ import threading
 import time
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional
+
+from . import memoria
 
 ESPERA_SIN_REINICIO = 15 * 60
 CUOTA_DESCONOCIDA = 50
@@ -102,30 +104,85 @@ def libre(cuota: Optional[dict]) -> int:
     return max(0, 100 - int(max(usados)))
 
 
+def _instante(epoch: Optional[float]) -> Optional[str]:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch)) if epoch else None
+
+
+def _es_epoch(valor) -> bool:
+    return isinstance(valor, (int, float)) and not isinstance(valor, bool) and 0 < valor < 10**11
+
+
 class Cuentas:
-    def __init__(self, dirs: List[str]):
+    def __init__(self, dirs: List[str], ruta: Optional[Path] = None):
         self.dirs = list(dirs)
+        self._ruta = ruta
         self._lock = threading.Lock()
         self._agotada_hasta: Dict[str, float] = {}
         self._sin_login: Dict[str, bool] = {}
         self._rechazada: Dict[str, bool] = {}
         self._cuotas: Dict[str, Optional[dict]] = {}
+        self._cuotas_at: Dict[str, float] = {}
+        self._esperas: Dict[str, float] = {}
         self._emails: Dict[str, str] = {}
         self.activa: Optional[str] = None
+        if ruta:
+            self._recordar(memoria.leer(ruta))
+
+    def _recordar(self, guardado: dict) -> None:
+        for config_dir, datos in guardado.items():
+            if not isinstance(datos, dict):
+                continue
+            if isinstance(datos.get("cuota"), dict) and _es_epoch(datos.get("cuota_at")):
+                self._cuotas[config_dir] = datos["cuota"]
+                self._cuotas_at[config_dir] = datos["cuota_at"]
+            if isinstance(datos.get("email"), str):
+                self._emails[config_dir] = datos["email"]
+            if _es_epoch(datos.get("agotada_hasta")):
+                self._agotada_hasta[config_dir] = datos["agotada_hasta"]
+            if _es_epoch(datos.get("consultar_desde")):
+                self._esperas[config_dir] = datos["consultar_desde"]
+
+    def _guardar(self) -> None:
+        if not self._ruta:
+            return
+        campos = {
+            "cuota": self._cuotas,
+            "cuota_at": self._cuotas_at,
+            "email": self._emails,
+            "agotada_hasta": self._agotada_hasta,
+            "consultar_desde": self._esperas,
+        }
+        conocidas = sorted({d for valores in campos.values() for d in valores})
+        memoria.guardar(
+            self._ruta,
+            {d: {campo: valores[d] for campo, valores in campos.items() if d in valores} for d in conocidas},
+        )
 
     @property
     def varias(self) -> bool:
         return len(self.dirs) > 1
 
-    def anotar_cuota(self, config_dir: str, cuota: Optional[dict]) -> None:
+    def anotar_cuota(self, config_dir: str, cuota: Optional[dict], ahora: Optional[float] = None) -> None:
+        if cuota is None:
+            return
         with self._lock:
-            if cuota is not None:
-                self._cuotas[config_dir] = cuota
+            self._cuotas[config_dir] = cuota
+            self._cuotas_at[config_dir] = time.time() if ahora is None else ahora
+            self._guardar()
+
+    def anotar_espera(self, config_dir: str, hasta: float) -> None:
+        with self._lock:
+            self._esperas[config_dir] = hasta
+            self._guardar()
+
+    def espera_de(self, config_dir: str) -> float:
+        return self._esperas.get(config_dir, 0.0)
 
     def anotar_email(self, config_dir: str, email: Optional[str]) -> None:
         if email:
             with self._lock:
                 self._emails[config_dir] = email
+                self._guardar()
 
     def anotar_login(self, config_dir: str, con_login: Optional[bool]) -> None:
         if con_login is None:
@@ -158,6 +215,7 @@ class Cuentas:
             hasta = ahora + ESPERA_SIN_REINICIO
         with self._lock:
             self._agotada_hasta[config_dir] = hasta
+            self._guardar()
 
     def agotada_hasta(self, config_dir: str, ahora: Optional[float] = None) -> Optional[float]:
         ahora = time.time() if ahora is None else ahora
@@ -189,8 +247,9 @@ class Cuentas:
                     "email": self._emails.get(d),
                     "login": self.con_login(d),
                     "activa": d == self.activa,
-                    "agotada_hasta": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(hasta)) if hasta else None,
+                    "agotada_hasta": _instante(hasta),
                     "quota": self._cuotas.get(d),
+                    "quota_at": _instante(self._cuotas_at.get(d)),
                 }
             )
         return salida
