@@ -52,7 +52,8 @@ def test_guardar_escribe_las_imagenes_y_suma_las_rutas_al_mensaje(tmp_path):
     archivos = sorted(carpeta.iterdir())
     assert [a.suffix for a in archivos] == [".png", ".jpg", ".webp"]
     assert archivos[0].read_bytes() == PNG
-    assert archivos[0].stat().st_mode & 0o777 == 0o600
+    if os.name == "posix":
+        assert archivos[0].stat().st_mode & 0o777 == 0o600
     for texto in (turno.prompt, turno.prompt_fallback):
         assert "3 archivos" in texto
         assert all(str(a) in texto for a in archivos)
@@ -61,13 +62,14 @@ def test_guardar_escribe_las_imagenes_y_suma_las_rutas_al_mensaje(tmp_path):
 
 
 def test_claude_recibe_acceso_a_la_carpeta_de_adjuntos(tmp_path):
-    cfg = Config(url="ws://x", token="t", config_dir=str(tmp_path / "claude"), add_dirs=["/srv/repo"])
+    repo = str(tmp_path / "repo")
+    cfg = Config(url="ws://x", token="t", config_dir=str(tmp_path / "claude"), add_dirs=[repo])
     turno = adjuntos.guardar(tmp_path, _turno(_adjunto(PNG)))
 
     argv = construir_comando(cfg, turno, None).argv
 
     desde = argv.index("--add-dir")
-    assert argv[desde + 1 : desde + 3] == ["/srv/repo", str(adjuntos.carpeta(tmp_path) / SESION)]
+    assert argv[desde + 1 : desde + 3] == [repo, str(adjuntos.carpeta(tmp_path) / SESION)]
     assert "un archivo" in argv[-1]
 
 
@@ -91,10 +93,10 @@ def test_adjuntos_invalidos_rechazan_el_run(crudo):
 
 def test_adjuntos_demasiado_pesados_rechazan_el_run():
     enorme = PNG + b"\x00" * (4 * 1024 * 1024)
-    with pytest.raises(RunInvalido, match="pesadas"):
+    with pytest.raises(RunInvalido, match="pesados"):
         _turno(_adjunto(enorme))
     casi = PNG + b"\x00" * (3 * 1024 * 1024)
-    with pytest.raises(RunInvalido, match="pesadas"):
+    with pytest.raises(RunInvalido, match="pesados"):
         _turno(_adjunto(casi), _adjunto(casi), _adjunto(casi))
 
 
