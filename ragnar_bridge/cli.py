@@ -1,4 +1,4 @@
-"""Linea de comandos `ragnar-bridge`: init, doctor, run, sync, publicar, env, exec, ssh-agent y secretos."""
+"""Linea de comandos `ragnar-bridge`: init, doctor, run, actualizar, sync, publicar, env, exec, ssh-agent y secretos."""
 
 import argparse
 import asyncio
@@ -11,12 +11,14 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .actualizar import ESPERA_TURNOS, ErrorActualizar, actualizar
 from .agents import crear_adaptadores
 from .api import VARIABLE_API, VARIABLE_TOKEN_AGENTE, ClienteRagnar, ErrorApi, token_del_entorno, url_api
 from .bridge import SALIDA_AUTH, ErrorFatal, ejecutar, plataforma_local, probar_conexion
 from .catalogo import publicar, sync_once
 from . import entornos, secretos, ssh_agente
 from .config import AGENTES, Config, ConfigError, cargar, guardar, ruta_por_defecto
+from .presencia import Presencia
 from .sincronizar import PREFIJOS_BOOTSTRAP, Registro, resumen
 
 _INSTALAR = {
@@ -153,13 +155,23 @@ def _run(args) -> int:
         print(e, file=sys.stderr)
         return 2
     try:
-        asyncio.run(ejecutar(cfg, (Path(args.config).parent if args.config else None), senales=True))
+        ruta = Path(args.config) if args.config else ruta_por_defecto()
+        asyncio.run(ejecutar(cfg, ruta.parent, senales=True, presencia=Presencia(ruta)))
     except ErrorFatal as e:
         print(f"Ragnar rechazo la conexion: {e}", file=sys.stderr)
         return SALIDA_AUTH
     except (KeyboardInterrupt, asyncio.CancelledError):
         pass
     return 0
+
+
+def _actualizar(args) -> int:
+    ruta = Path(args.config).expanduser() if args.config else ruta_por_defecto()
+    try:
+        return actualizar(ruta.parent, args.comprobar, args.forzar, args.espera * 60)
+    except ErrorActualizar as e:
+        print(f"ragnar-bridge actualizar: {e}", file=sys.stderr)
+        return 1
 
 
 def _sync(args) -> int:
@@ -371,6 +383,20 @@ def main() -> None:
 
     p_run = sub.add_parser("run", help="conecta con Ragnar (es lo que corre el servicio)")
     p_run.set_defaults(fn=_run)
+
+    p_act = sub.add_parser(
+        "actualizar",
+        help="instala la última versión y reinicia el bridge cuando no tenga turnos en curso",
+    )
+    p_act.add_argument("--comprobar", action="store_true", help="solo dice si está atrasado (sale con 1 si lo está)")
+    p_act.add_argument("--forzar", action="store_true", help="reinstala y reinicia aunque ya esté al día")
+    p_act.add_argument(
+        "--espera",
+        type=float,
+        default=ESPERA_TURNOS / 60,
+        help="minutos que espera a que terminen los turnos (default %(default)g)",
+    )
+    p_act.set_defaults(fn=_actualizar)
 
     clis_bootstrap = sorted(PREFIJOS_BOOTSTRAP)
     ayuda_api = (

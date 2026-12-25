@@ -226,13 +226,8 @@ archivo y llega la revisión en el próximo aviso) o se aplica desde la app con
 llegan las **claves** de `project_paths`; las rutas no salen de tu servidor.
 
 Esta función requiere `ragnar-bridge` **0.4.0 o posterior** (**0.5.0** para Codex, **0.10.0** para
-el modo automático). Para actualizar
-una instalación existente sin reemplazar su config:
-
-```sh
-~/.local/share/ragnar-bridge/venv/bin/pip install --upgrade --force-reinstall 'git+https://github.com/RagnarGroup/rg_ragnar_bridge'
-systemctl --user restart ragnar-bridge.service
-```
+el modo automático). Para ponerte al
+día, ver [Actualizar](#actualizar).
 
 ## Imágenes en el chat
 
@@ -763,25 +758,33 @@ instalador con `--name otro` y el token del segundo.
 
 ## Actualizar
 
-Cuando Ragnar o el chat te pida «actualizar el bridge» (o `doctor` diga que el protocolo no es soportado), en el VPS donde corre:
+Desde la 0.31.0, un solo comando:
 
 ```sh
-# 1. Ver qué versión tienes
-~/.local/share/ragnar-bridge/venv/bin/ragnar-bridge --version
-
-# 2. Actualizar (--force-reinstall para que traiga el código nuevo aunque la versión no haya cambiado)
-~/.local/share/ragnar-bridge/venv/bin/pip install --upgrade --force-reinstall --no-deps git+https://github.com/RagnarGroup/rg_ragnar_bridge
-
-# 3. Reiniciar el servicio y comprobar
-systemctl --user restart ragnar-bridge
-~/.local/share/ragnar-bridge/venv/bin/ragnar-bridge doctor
+~/.local/share/ragnar-bridge/venv/bin/ragnar-bridge actualizar                    # Linux y macOS
+& "$env:LOCALAPPDATA\ragnar-bridge\venv\Scripts\ragnar-bridge.exe" actualizar     # Windows (PowerShell)
 ```
 
-Tu configuración (`~/.config/ragnar-bridge/config.json`, con el token del servidor) no se toca. Reiniciar corta una conversación que esté corriendo en ese momento: hazlo cuando nadie esté usando el chat.
+Espera a que terminen los turnos en curso, instala la última versión, reinicia el bridge y comprueba que volvió a conectarse. Si la versión nueva no carga o no conecta, deja la anterior. Tu configuración, con el token del servidor, no se toca.
 
-Si prefieres, volver a correr el comando de instalación que muestra la app (Paso 4) también actualiza y reinicia.
+- `--comprobar`: solo dice si está atrasado (sale con 1 si lo está).
+- `--espera MIN`: cuánto esperar a los turnos (30 minutos por defecto). Si se acaba, no cambia nada.
+- `--forzar`: reinstala y reinicia aunque ya esté al día.
 
-Versiones que importan: **0.3.2** manda a cada turno el token de tickets de quien escribe; **0.3.3** arregla la URL del MCP de tickets (sin ella el agente decía que no tenía las tools de tickets); **0.5.0** suma Codex CLI; **0.5.1** fija su modelo (`gpt-5.6-terra`) y razonamiento (`medium`) en cada turno; **0.6.0** informa a Ragnar la cuota de Antigravity y de Codex (la app la muestra en *Mis servidores* y en `/usage`); **0.7.0** suma Hermes Agent; **0.8.0** deja editar archivos de configuración desde la app; **0.9.0** recibe imágenes adjuntas en el chat; **0.10.0** suma el protocolo 2, la sincronización automática de agentes (`sync --once`, `publicar`) y los arreglos de la auditoría (permisos por conversación, procesos huérfanos, tope por turno). **0.11.0** informa la cuota real de Claude Code; **0.11.1** renueva su token vencido a través del CLI y respeta los 429; **0.12.0** consulta la cuota solo cuando la app la pide (`/usage`, frame `probe`): los sondeos de rutina (al conectar y cada 120 s) reportan versión y sesión y conservan la última cuota conocida. **0.12.1** sella cada cuota consultada con `quota_at` para que la app sepa cuándo llegó la nueva. **0.13.0** devuelve al chat las imágenes que genera el agente (carpeta de salidas por turno, frame `image`) y le da a Antigravity acceso a la carpeta de adjuntos. **0.14.0** deja conectar Claude Code, Codex y Antigravity desde la app (frames `login` y `login_state`). **0.14.1** espera a los conectores de claude.ai al arrancar cada turno de Claude (`claude_espera_conectores`). **0.14.2** acepta autorizar desde la app comandos con ruta absoluta, `~/` o `./` (por ejemplo el Chromium de Playwright); los intérpretes con comodín siguen rechazados. **0.15.0** deja elegir la carpeta de trabajo de cada conversación (frame `dirs`, `run.cwd`). **0.16.0** suma Cursor CLI (`agent`). **0.17.0** deja desconectar Claude Code, Codex y Cursor desde la app (`login {op: logout}`, campo `desconectable` del sondeo). **0.18.0** informa las métricas del servidor para que aparezca en Recursos de la app (frame `stats`, solo Linux). **0.19.0** deja desconectar Antigravity desde la app (borra su token, como `/logout`; solo Linux). **0.20.0** quita Hermes Agent: una config vieja que lo nombre en `agents` o `agent` arranca igual con los demás CLIs, y `hermes_cmd` se ignora. **0.21.0** suma `env` y `exec` para usar los entornos del Vault en la terminal. **0.22.0** le da a Cursor las tools de tickets de Ragnar en cada turno, con el mismo puente stdio que Antigravity y Codex. **0.23.0** suma `ssh-agent` con las claves SSH del Vault (socket Unix, o named pipe en Windows), con aprobación de cada firma en la app; **0.23.1** abre el socket o pipe antes de consultar las claves, así el primer `ssh` no lo encuentra cerrado. **0.24.0** suma `secretos`, que busca secretos en texto plano (`.env`, claves SSH y tokens) y los pasa al Vault; **0.24.1** deja de guardar el token de tickets en `mcp-config-<sesión>.json` (Claude lo recibe por el entorno) y borra los archivos viejos; **0.25.0** recibe PDF adjuntos en el chat junto con las imágenes. **0.27.0** guarda en disco la última cuota de cada agente y de cada cuenta de Claude (sin tokens), así un reinicio no la pierde, y sella la de cada cuenta con `quota_at`. **0.28.0** nombra cada cuenta de Claude por su correo. **0.29.0** mide solo el consumo de cada cuenta de Claude cada 30 minutos, para el gráfico de consumo de la app: respeta la espera de un 429, no renueva tokens vencidos (eso gasta cuota) y no repite la medición al reiniciar. **0.30.0** corre cada turno en la cuenta de Claude elegida en la app (`run.cuenta`: correo o nombre); si esa cuenta no está disponible o toca su límite, usa la de más cuota libre. **0.30.1** muestra como activa la cuenta nueva en cuanto un turno cambia por límite.
+Con una config que no es la de siempre, pásala antes: `ragnar-bridge --config RUTA actualizar`. Reinicia todos los bridges de esa carpeta (los instalados con `--name`). Córrelo desde una terminal y no desde un chat de ese mismo bridge: se quedaría esperando a su propio turno.
+
+El reinicio lo completa quien supervisa el bridge (systemd o la tarea de Windows). Si lo corres a mano con `run`, vuelve a iniciarlo.
+
+**Si tienes una versión anterior a la 0.31.0**, actualiza una última vez a mano, cuando nadie esté usando el chat, porque reiniciar corta los turnos en curso:
+
+```sh
+~/.local/share/ragnar-bridge/venv/bin/pip install --upgrade --force-reinstall --no-deps git+https://github.com/RagnarGroup/rg_ragnar_bridge
+systemctl --user restart ragnar-bridge
+```
+
+En Windows, `install.ps1 -ReusarConfig` hace lo mismo.
+
+Versiones que importan: **0.3.2** manda a cada turno el token de tickets de quien escribe; **0.3.3** arregla la URL del MCP de tickets (sin ella el agente decía que no tenía las tools de tickets); **0.5.0** suma Codex CLI; **0.5.1** fija su modelo (`gpt-5.6-terra`) y razonamiento (`medium`) en cada turno; **0.6.0** informa a Ragnar la cuota de Antigravity y de Codex (la app la muestra en *Mis servidores* y en `/usage`); **0.7.0** suma Hermes Agent; **0.8.0** deja editar archivos de configuración desde la app; **0.9.0** recibe imágenes adjuntas en el chat; **0.10.0** suma el protocolo 2, la sincronización automática de agentes (`sync --once`, `publicar`) y los arreglos de la auditoría (permisos por conversación, procesos huérfanos, tope por turno). **0.11.0** informa la cuota real de Claude Code; **0.11.1** renueva su token vencido a través del CLI y respeta los 429; **0.12.0** consulta la cuota solo cuando la app la pide (`/usage`, frame `probe`): los sondeos de rutina (al conectar y cada 120 s) reportan versión y sesión y conservan la última cuota conocida. **0.12.1** sella cada cuota consultada con `quota_at` para que la app sepa cuándo llegó la nueva. **0.13.0** devuelve al chat las imágenes que genera el agente (carpeta de salidas por turno, frame `image`) y le da a Antigravity acceso a la carpeta de adjuntos. **0.14.0** deja conectar Claude Code, Codex y Antigravity desde la app (frames `login` y `login_state`). **0.14.1** espera a los conectores de claude.ai al arrancar cada turno de Claude (`claude_espera_conectores`). **0.14.2** acepta autorizar desde la app comandos con ruta absoluta, `~/` o `./` (por ejemplo el Chromium de Playwright); los intérpretes con comodín siguen rechazados. **0.15.0** deja elegir la carpeta de trabajo de cada conversación (frame `dirs`, `run.cwd`). **0.16.0** suma Cursor CLI (`agent`). **0.17.0** deja desconectar Claude Code, Codex y Cursor desde la app (`login {op: logout}`, campo `desconectable` del sondeo). **0.18.0** informa las métricas del servidor para que aparezca en Recursos de la app (frame `stats`, solo Linux). **0.19.0** deja desconectar Antigravity desde la app (borra su token, como `/logout`; solo Linux). **0.20.0** quita Hermes Agent: una config vieja que lo nombre en `agents` o `agent` arranca igual con los demás CLIs, y `hermes_cmd` se ignora. **0.21.0** suma `env` y `exec` para usar los entornos del Vault en la terminal. **0.22.0** le da a Cursor las tools de tickets de Ragnar en cada turno, con el mismo puente stdio que Antigravity y Codex. **0.23.0** suma `ssh-agent` con las claves SSH del Vault (socket Unix, o named pipe en Windows), con aprobación de cada firma en la app; **0.23.1** abre el socket o pipe antes de consultar las claves, así el primer `ssh` no lo encuentra cerrado. **0.24.0** suma `secretos`, que busca secretos en texto plano (`.env`, claves SSH y tokens) y los pasa al Vault; **0.24.1** deja de guardar el token de tickets en `mcp-config-<sesión>.json` (Claude lo recibe por el entorno) y borra los archivos viejos; **0.25.0** recibe PDF adjuntos en el chat junto con las imágenes. **0.27.0** guarda en disco la última cuota de cada agente y de cada cuenta de Claude (sin tokens), así un reinicio no la pierde, y sella la de cada cuenta con `quota_at`. **0.28.0** nombra cada cuenta de Claude por su correo. **0.29.0** mide solo el consumo de cada cuenta de Claude cada 30 minutos, para el gráfico de consumo de la app: respeta la espera de un 429, no renueva tokens vencidos (eso gasta cuota) y no repite la medición al reiniciar. **0.30.0** corre cada turno en la cuenta de Claude elegida en la app (`run.cuenta`: correo o nombre); si esa cuenta no está disponible o toca su límite, usa la de más cuota libre. **0.30.1** muestra como activa la cuenta nueva en cuanto un turno cambia por límite. **0.31.0** suma `actualizar`, que se pone al día sin cortar turnos.
 
 ## Desinstalar
 
