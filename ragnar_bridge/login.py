@@ -217,6 +217,9 @@ class Logins:
         self._sesiones: Dict[str, SesionLogin] = {}
         self._tareas: Dict[str, asyncio.Task] = {}
 
+    def en_curso(self) -> int:
+        return sum(1 for tarea in self._tareas.values() if not tarea.done())
+
     async def atender(self, mensaje: dict) -> None:
         nombre = mensaje.get("agent")
         op = mensaje.get("op")

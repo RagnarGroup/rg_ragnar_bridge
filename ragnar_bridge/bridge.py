@@ -29,6 +29,7 @@ from .archivos import ArchivosEditables, ErrorArchivo
 from .carpetas import ErrorCarpeta, atender as atender_carpetas
 from .config import Config, ruta_por_defecto
 from .login import Logins
+from .presencia import Presencia
 from .protocolo import RunInvalido, validar_run
 from .sincronizar import (  # noqa: F401  (PREFIJOS_BOOTSTRAP se reexporta)
     PREFIJOS_BOOTSTRAP,
@@ -153,6 +154,12 @@ class Bridge:
         self.bienvenido = False
         self.logins = Logins(self.adaptadores, self._enviar_si_hay, lambda: self._sondear_y_avisar(con_cuota=False))
 
+
+    def conectado(self) -> bool:
+        return self._ws is not None and self.bienvenido
+
+    def en_curso(self) -> int:
+        return len(self._tareas) + self.logins.en_curso()
 
     async def enviar(self, mensaje: dict) -> None:
         async with self._envio:
@@ -708,7 +715,12 @@ class Bridge:
             await asyncio.gather(*self._tareas.values(), return_exceptions=True)
 
 
-async def ejecutar(cfg: Config, estado_dir: Optional[Path] = None, senales: bool = False) -> None:
+async def ejecutar(
+    cfg: Config,
+    estado_dir: Optional[Path] = None,
+    senales: bool = False,
+    presencia: Optional[Presencia] = None,
+) -> None:
     instaladas = []
     if senales and os.name == "posix":
         loop = asyncio.get_running_loop()
@@ -720,14 +732,34 @@ async def ejecutar(cfg: Config, estado_dir: Optional[Path] = None, senales: bool
             except (NotImplementedError, RuntimeError, ValueError):
                 pass
     try:
-        await _reconectar(cfg, estado_dir)
+        bridge = Bridge(cfg, estado_dir)
+        if presencia is None:
+            await _reconectar(cfg, bridge)
+        else:
+            await _hasta_reinicio(cfg, bridge, presencia)
     finally:
         for sig in instaladas:
             asyncio.get_running_loop().remove_signal_handler(sig)
 
 
-async def _reconectar(cfg: Config, estado_dir: Optional[Path]) -> None:
-    bridge = Bridge(cfg, estado_dir)
+async def _hasta_reinicio(cfg: Config, bridge: Bridge, presencia: Presencia) -> None:
+    conexion = asyncio.create_task(_reconectar(cfg, bridge))
+    vigia = asyncio.create_task(presencia.hasta_reinicio(bridge.conectado, bridge.en_curso))
+    try:
+        await asyncio.wait({conexion, vigia}, return_when=asyncio.FIRST_COMPLETED)
+        if conexion.done():
+            conexion.result()
+        else:
+            vigia.result()
+            log.info("Reinicio pedido: salgo para arrancar con el código instalado.")
+    finally:
+        conexion.cancel()
+        vigia.cancel()
+        await asyncio.gather(conexion, vigia, return_exceptions=True)
+        presencia.olvidar()
+
+
+async def _reconectar(cfg: Config, bridge: Bridge) -> None:
     espera = 1.0
     while True:
         try:
