@@ -31,6 +31,7 @@ from .config import Config, ruta_por_defecto
 from .login import Logins
 from .presencia import Presencia
 from .protocolo import RunInvalido, validar_run
+from .remoto import ActualizacionRemota
 from .sincronizar import (  # noqa: F401  (PREFIJOS_BOOTSTRAP se reexporta)
     PREFIJOS_BOOTSTRAP,
     ManifiestoInvalido,
@@ -152,6 +153,7 @@ class Bridge:
         self._cancelados: set = set()
         self.username = "bridge"
         self.bienvenido = False
+        self.remoto: Optional[ActualizacionRemota] = None
         self.logins = Logins(self.adaptadores, self._enviar_si_hay, lambda: self._sondear_y_avisar(con_cuota=False))
 
 
@@ -205,6 +207,8 @@ class Bridge:
             ", ".join(a["name"] for a in self.agentes) or "ninguno instalado",
         )
 
+        if self.remoto is not None:
+            await self.remoto.al_conectar()
         tarea_cuota = asyncio.create_task(self._sondear_y_avisar(con_cuota=False))
         self._tareas_aux.add(tarea_cuota)
         tarea_cuota.add_done_callback(self._tareas_aux.discard)
@@ -310,6 +314,8 @@ class Bridge:
             tarea = asyncio.create_task(self._metricas(mensaje))
             self._tareas_aux.add(tarea)
             tarea.add_done_callback(self._tareas_aux.discard)
+        elif tipo == "update":
+            await self._pedir_actualizacion()
         elif tipo == "login":
             tarea = asyncio.create_task(self.logins.atender(mensaje))
             self._tareas_aux.add(tarea)
@@ -318,6 +324,13 @@ class Bridge:
             await self._matar(task_id)
         elif tipo == "error":
             log.warning("Ragnar: %s", mensaje.get("message"))
+
+    async def _pedir_actualizacion(self) -> None:
+        if self.remoto is None:
+            aviso = "Este bridge no se puede actualizar desde la app."
+            await self.enviar({"type": "update_state", "estado": "error", "version": None, "mensaje": aviso})
+        else:
+            await self.remoto.pedir()
 
     async def _archivos(self, mensaje: dict) -> None:
         request_id = str(mensaje.get("request_id") or "")
@@ -743,19 +756,27 @@ async def ejecutar(
 
 
 async def _hasta_reinicio(cfg: Config, bridge: Bridge, presencia: Presencia) -> None:
+    remoto = ActualizacionRemota(presencia.config, bridge._enviar_si_hay, bridge.conectado, bridge.en_curso)
+    bridge.remoto = remoto
     conexion = asyncio.create_task(_reconectar(cfg, bridge))
+    arranque = asyncio.create_task(remoto.comprobar_arranque())
     vigia = asyncio.create_task(presencia.hasta_reinicio(bridge.conectado, bridge.en_curso))
     try:
         await asyncio.wait({conexion, vigia}, return_when=asyncio.FIRST_COMPLETED)
         if conexion.done():
-            conexion.result()
+            try:
+                conexion.result()
+            except ErrorFatal:
+                if not await remoto.volver():
+                    raise
         else:
             vigia.result()
             log.info("Reinicio pedido: salgo para arrancar con el código instalado.")
     finally:
         conexion.cancel()
         vigia.cancel()
-        await asyncio.gather(conexion, vigia, return_exceptions=True)
+        arranque.cancel()
+        await asyncio.gather(conexion, vigia, arranque, remoto.cerrar(), return_exceptions=True)
         presencia.olvidar()
 
 
