@@ -6,6 +6,7 @@ import sys
 import threading
 import time
 import uuid
+import zipfile
 
 import pytest
 
@@ -216,6 +217,21 @@ def test_sin_bridge_en_marcha_instala_y_avisa(tmp_path, maquina, capsys):
     assert actualizar(tmp_path) == 1
     assert maquina["instalado"] == [modulo.ORIGEN]
     assert "a mano" in capsys.readouterr().err
+
+
+def test_leer_el_commit_no_deja_abierto_el_lanzador(tmp_path, monkeypatch):
+    paquetes = tmp_path / "site-packages"
+    datos = paquetes / "ragnar_bridge-1.0.0.dist-info"
+    datos.mkdir(parents=True)
+    (datos / "METADATA").write_text("Metadata-Version: 2.1\nName: ragnar-bridge\nVersion: 1.0.0\n")
+    (datos / "direct_url.json").write_text('{"url": "x", "vcs_info": {"commit_id": "abc1234def"}}')
+    lanzador = tmp_path / "ragnar-bridge.exe"
+    with zipfile.ZipFile(lanzador, "w") as z:
+        z.writestr("__main__.py", "")
+    monkeypatch.setattr(modulo, "PAQUETES", paquetes)
+    monkeypatch.setattr(sys, "path", [str(lanzador), *sys.path])
+    assert modulo.commit_instalado() == "abc1234def"
+    lanzador.rename(tmp_path / "movido.exe")
 
 
 def test_comprobar_solo_informa(tmp_path, maquina, monkeypatch, capsys):

@@ -21,6 +21,7 @@ _PEDIDO = "reiniciar-"
 
 class Presencia:
     def __init__(self, config: Path):
+        self.config = config
         self.ruta = config.with_name(f"{_ESTADO}{config.stem}.json")
         self.pedido = config.with_name(f"{_PEDIDO}{config.stem}")
         self._arranque = f"{os.getpid()}-{time.time_ns()}"

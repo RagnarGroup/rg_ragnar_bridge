@@ -9,7 +9,7 @@ import sys
 import time
 from importlib import metadata
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, Optional, Tuple
 from urllib.request import urlopen
 
 from . import __version__
@@ -17,6 +17,8 @@ from .presencia import en_marcha, pedir_reinicio, retirar_pedido
 
 ORIGEN = "git+https://github.com/RagnarGroup/rg_ragnar_bridge"
 URL_VERSION = "https://raw.githubusercontent.com/RagnarGroup/rg_ragnar_bridge/main/pyproject.toml"
+
+PAQUETES = Path(__file__).resolve().parents[1]
 
 ESPERA_TURNOS = 30 * 60.0
 ESPERA_CONEXION = 120.0
@@ -42,8 +44,9 @@ def ultima_version() -> str:
 
 def commit_instalado() -> Optional[str]:
     try:
-        origen = json.loads(metadata.distribution("ragnar-bridge").read_text("direct_url.json") or "{}")
-    except (metadata.PackageNotFoundError, ValueError):
+        instalado = next(iter(metadata.distributions(name="ragnar-bridge", path=[str(PAQUETES)])))
+        origen = json.loads(instalado.read_text("direct_url.json") or "{}")
+    except (StopIteration, ValueError):
         return None
     return (origen.get("vcs_info") or {}).get("commit_id")
 
@@ -65,7 +68,11 @@ def _describir(nombre: str, estado: dict) -> str:
     return f"  {nombre}: {estado.get('version')}, {conexion}, {estado.get('en_curso')} en curso"
 
 
-def _esperar_libres(carpeta: Path, nombres: Dict[str, dict], espera: float) -> None:
+def sigue_ocupado(en_curso: int) -> str:
+    return f"sigue habiendo {en_curso} en curso; no se cambió nada. Vuelve a intentarlo más tarde."
+
+
+def esperar_libres(carpeta: Path, nombres: Dict[str, dict], espera: float) -> None:
     limite = time.monotonic() + espera
     avisado = False
     while True:
@@ -74,7 +81,7 @@ def _esperar_libres(carpeta: Path, nombres: Dict[str, dict], espera: float) -> N
         if en_curso == 0:
             return
         if time.monotonic() > limite:
-            raise ErrorActualizar(f"sigue habiendo {en_curso} en curso; no se cambió nada. Vuelve a intentarlo más tarde.")
+            raise ErrorActualizar(sigue_ocupado(en_curso))
         if not avisado:
             print(f"Esperando a que termine lo que está en curso ({en_curso})…", flush=True)
             avisado = True
@@ -112,6 +119,14 @@ def _volver(commit: Optional[str]) -> str:
     return f"Quedó instalada la anterior ({commit[:7]})."
 
 
+def instalar_nueva(ultima: str) -> Tuple[str, Optional[str]]:
+    commit = commit_instalado()
+    nueva = version_en_disco() if instalar(ORIGEN, repetir=__version__ == ultima) else None
+    if nueva is None:
+        raise ErrorActualizar(f"la versión nueva no se instaló bien; el bridge en marcha no se tocó. {_volver(commit)}")
+    return nueva, commit
+
+
 def actualizar(carpeta: Path, comprobar: bool = False, forzar: bool = False, espera: float = ESPERA_TURNOS) -> int:
     ultima = ultima_version()
     vivos = en_marcha(carpeta)
@@ -126,15 +141,13 @@ def actualizar(carpeta: Path, comprobar: bool = False, forzar: bool = False, esp
         print("Ya está al día.")
         return 0
 
-    _esperar_libres(carpeta, vivos, espera)
-    commit = commit_instalado()
-    nueva: Optional[str] = __version__
+    esperar_libres(carpeta, vivos, espera)
+    commit: Optional[str] = None
+    nueva = __version__
     instalo = __version__ != ultima or forzar
     if instalo:
         print(f"Instalando la {ultima}…", flush=True)
-        nueva = version_en_disco() if instalar(ORIGEN, repetir=__version__ == ultima) else None
-        if nueva is None:
-            raise ErrorActualizar(f"la versión nueva no se instaló bien; el bridge en marcha no se tocó. {_volver(commit)}")
+        nueva, commit = instalar_nueva(ultima)
 
     if not vivos:
         print(
